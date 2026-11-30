@@ -428,7 +428,7 @@ export default function DocumentForm() {
               <Copy className="h-4 w-4" /> Duplizieren
             </Button>
           )}
-          {!isFinalized && isEdit && (
+          {isEdit && (
             <Button
               variant="outline"
               className="gap-2 border-green-300 text-green-700 hover:bg-green-50"
@@ -437,7 +437,9 @@ export default function DocumentForm() {
             >
               {creatingPdf
                 ? <><Loader2 className="h-4 w-4 animate-spin" /> PDF wird erstellt…</>
-                : <><FileText className="h-4 w-4" /> PDF erstellen & abschließen</>}
+                : isFinalized
+                  ? <><FileText className="h-4 w-4" /> PDF neu erstellen</>
+                  : <><FileText className="h-4 w-4" /> PDF erstellen & abschließen</>}
             </Button>
           )}
           {!isFinalized && (
