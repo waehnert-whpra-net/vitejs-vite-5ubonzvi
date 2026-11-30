@@ -103,6 +103,7 @@ export default function ContactForm() {
   const isEdit = !!id
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
+  const isReadOnly = !isAdmin && !isSuperAdmin
 
   // returnTo: Wenn aus UsageForm/GroupUsageForm aufgerufen → nach Speichern zurück
   const returnTo: string | undefined = location.state?.returnTo
@@ -1185,14 +1186,22 @@ export default function ContactForm() {
           </div>
 
           {/* Rechts: Abbrechen + Speichern */}
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
+            {isReadOnly && (
+              <span className="text-sm text-amber-600 flex items-center gap-1.5">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                Keine Schreibberechtigung
+              </span>
+            )}
             <Button variant="outline" onClick={handleCancel}>
-              Abbrechen
+              {isReadOnly ? 'Schließen' : 'Abbrechen'}
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="gap-2">
-              <Save className="h-4 w-4" />
-              {saving ? 'Wird gespeichert...' : 'Kontakt speichern'}
-            </Button>
+            {!isReadOnly && (
+              <Button onClick={handleSave} disabled={saving} className="gap-2">
+                <Save className="h-4 w-4" />
+                {saving ? 'Wird gespeichert...' : 'Kontakt speichern'}
+              </Button>
+            )}
           </div>
         </div>
 

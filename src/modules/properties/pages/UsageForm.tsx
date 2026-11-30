@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts } from '@/hooks/useContacts'
+import { useIsAdmin } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -43,6 +44,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const { data: allUsagesResult } = usePropertyUsages()
   const { data: contactsResult } = useContacts('', 0, 1000)
   const saveUsage = useSavePropertyUsage()
+  const isAdmin = useIsAdmin()
+  const isReadOnly = !isAdmin
 
   const units = unitsResult ?? []
   const allUsages = allUsagesResult ?? []
@@ -811,14 +814,22 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               </Button>
             )}
           </div>
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
+            {isReadOnly && (
+              <span className="text-sm text-amber-600 flex items-center gap-1.5">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                Keine Schreibberechtigung
+              </span>
+            )}
             <Button variant="outline" onClick={() => navigate('/properties/usages')}>
-              Abbrechen
+              {isReadOnly ? 'Schließen' : 'Abbrechen'}
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="gap-2">
-              <Save className="h-4 w-4" />
-              {saving ? 'Wird gespeichert...' : 'Nutzung speichern'}
-            </Button>
+            {!isReadOnly && (
+              <Button onClick={handleSave} disabled={saving} className="gap-2">
+                <Save className="h-4 w-4" />
+                {saving ? 'Wird gespeichert...' : 'Nutzung speichern'}
+              </Button>
+            )}
           </div>
         </div>
       </div>
