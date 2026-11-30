@@ -202,7 +202,12 @@ function contactBlock(c: DocType['contact']): string {
   const name = c.is_company
     ? (c.company_name ?? '')
     : [c.first_name, c.last_name].filter(Boolean).join(' ')
-  const lines = [name, c.address_street, [c.address_zip, c.address_city].filter(Boolean).join(' '), c.address_country]
+  // Primäre Adresse aus contact_addresses (erste falls keine primäre markiert)
+  const addr = c.contact_addresses?.find(a => a.is_primary) ?? c.contact_addresses?.[0]
+  const street = addr ? [addr.street, addr.street_number].filter(Boolean).join(' ') : null
+  const city   = addr ? [addr.postal_code, addr.city].filter(Boolean).join(' ') : null
+  const country = addr?.country ?? null
+  const lines = [name, street, city, country]
   return lines.filter(Boolean).join('\n')
 }
 
@@ -268,30 +273,30 @@ function DocumentPdfDoc({ doc, firma }: Props) {
           </View>
 
           {/* Meta rechts */}
-          <View style={{ width: 150 }}>
+          <View style={{ width: 175 }}>
             <View style={s.metaRow}>
-              <Text style={s.metaLabel}>{docTypeName}snr.:</Text>
+              <Text style={[s.metaLabel, { width: 72 }]}>{docTypeName}snr.:</Text>
               <Text style={s.metaValue}>{doc.document_number}</Text>
             </View>
             <View style={s.metaRow}>
-              <Text style={s.metaLabel}>Datum:</Text>
+              <Text style={[s.metaLabel, { width: 72 }]}>Datum:</Text>
               <Text style={s.metaValue}>{fmtDate(doc.date)}</Text>
             </View>
             {servicePeriod && (
               <View style={s.metaRow}>
-                <Text style={s.metaLabel}>Leistungszeitraum:</Text>
-                <Text style={s.metaValue}>{servicePeriod}</Text>
+                <Text style={[s.metaLabel, { width: 72 }]}>Leistungszeit.:</Text>
+                <Text style={[s.metaValue, { flex: 1 }]}>{servicePeriod}</Text>
               </View>
             )}
             {firma.ustid && (
               <View style={[s.metaRow, { marginTop: 4 }]}>
-                <Text style={s.metaLabel}>USt-IdNr.:</Text>
+                <Text style={[s.metaLabel, { width: 72 }]}>USt-IdNr.:</Text>
                 <Text style={s.metaValue}>{firma.ustid}</Text>
               </View>
             )}
             {firma.steuernummer && !firma.ustid && (
               <View style={[s.metaRow, { marginTop: 4 }]}>
-                <Text style={s.metaLabel}>Steuernr.:</Text>
+                <Text style={[s.metaLabel, { width: 72 }]}>Steuernr.:</Text>
                 <Text style={s.metaValue}>{firma.steuernummer}</Text>
               </View>
             )}

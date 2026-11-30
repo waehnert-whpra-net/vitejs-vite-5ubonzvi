@@ -127,9 +127,17 @@ export default function DocumentList() {
                       </td>
                       <td className="px-4 py-3 text-center">
                         {doc.is_finalized ? (
-                          <Badge className="bg-gray-100 text-gray-600 border border-gray-200 gap-1 text-xs">
-                            <Lock className="h-2.5 w-2.5" /> PDF
-                          </Badge>
+                          doc.pdf_path ? (
+                            <a href={doc.pdf_path} target="_blank" rel="noopener noreferrer">
+                              <Badge className="bg-gray-100 text-gray-600 border border-gray-200 gap-1 text-xs cursor-pointer hover:bg-gray-200 hover:text-gray-800 transition-colors">
+                                <Lock className="h-2.5 w-2.5" /> PDF
+                              </Badge>
+                            </a>
+                          ) : (
+                            <Badge className="bg-gray-100 text-gray-600 border border-gray-200 gap-1 text-xs">
+                              <Lock className="h-2.5 w-2.5" /> PDF
+                            </Badge>
+                          )
                         ) : (
                           <Badge className="bg-amber-50 text-amber-700 border border-amber-200 text-xs">Entwurf</Badge>
                         )}
