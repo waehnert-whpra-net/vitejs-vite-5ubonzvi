@@ -182,6 +182,7 @@ export function useCreateDocument() {
     }) => {
       // Belegnummer: Prefix-yyyy-mm-dd + 3-stellige Tagesnummer
       const today = new Date().toISOString().slice(0, 10)  // yyyy-mm-dd
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
 
       // Tageszähler aus dem Datensatz der Belegart lesen + erhöhen
       const { data: existing, error: cntErr } = await supabase
@@ -189,7 +190,7 @@ export function useCreateDocument() {
         .select('id')
         .eq('document_type_id', params.document_type_id)
         .gte('date', today)
-        .lt('date', today.slice(0, 8) + String(Number(today.slice(8)) + 1).padStart(2, '0'))
+        .lt('date', tomorrow)
       if (cntErr) throw cntErr
 
       const seq = String((existing?.length ?? 0) + 1).padStart(3, '0')
@@ -264,12 +265,13 @@ export function useDuplicateDocument() {
       if (itemErr) throw itemErr
 
       const today = new Date().toISOString().slice(0, 10)
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
       const { data: existing } = await supabase
         .from('documents')
         .select('id')
         .eq('document_type_id', (src as any).document_type_id)
         .gte('date', today)
-        .lt('date', today.slice(0, 8) + String(Number(today.slice(8)) + 1).padStart(2, '0'))
+        .lt('date', tomorrow)
 
       const seq = String(((existing?.length ?? 0) + 1)).padStart(3, '0')
       const prefix = (src as any).document_type?.prefix ?? 'X'
