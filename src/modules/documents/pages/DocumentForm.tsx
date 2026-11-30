@@ -10,9 +10,10 @@ import { useContacts } from '@/hooks/useContacts'
 import { usePropertyUsage, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
-import { generateDocumentPdfBlob, type FirmaData } from '@/modules/documents/pdf/DocumentPdf'
-import { buildZugferdXml } from '@/modules/documents/pdf/ZugferdXml'
-import { embedZugferdXml } from '@/modules/documents/pdf/embedZugferd'
+// PDF wird jetzt via generate-invoice-docx Edge Function erstellt (Word-Template → PDF)
+// import { generateDocumentPdfBlob } from '@/modules/documents/pdf/DocumentPdf'
+// import { buildZugferdXml } from '@/modules/documents/pdf/ZugferdXml'
+// import { embedZugferdXml } from '@/modules/documents/pdf/embedZugferd'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -313,49 +314,29 @@ export default function DocumentForm() {
 
     try {
       // ── Firmendaten aus Settings ──
-      const firma: FirmaData = {
+      const firma = {
         name:              appSettings?.firma_name        ?? 'natureandfriends am Üdersee GmbH',
-        strasse:           appSettings?.firma_strasse     ?? 'Üdersee Süd 111',
-        plz:               appSettings?.firma_plz         ?? '16244',
-        ort:               appSettings?.firma_ort         ?? 'Schorfheide',
-        land:              appSettings?.firma_land        ?? 'Deutschland',
-        steuernummer:      appSettings?.firma_steuernummer ?? undefined,
         ustid:             appSettings?.firma_ustid        ?? undefined,
         bankname:          appSettings?.firma_bankname    ?? 'Deutsche Bank AG',
         iban:              appSettings?.firma_iban        ?? 'DE42100700240627944200',
         bic:               appSettings?.firma_bic         ?? undefined,
-        website:           'www.natureandfriends.de',
-        handelsregister:   'AG Charlottenburg HRB 108817 B',
         geschaeftsfuehrer: 'Oliver Reetz',
       }
 
-      // ── 1. PDF im Browser erzeugen ──
-      let pdfBlob = await generateDocumentPdfBlob(effectiveDoc, firma)
-
-      // ── 2. ZUGFeRD XML einbetten (nur bei Rechnungen) ──
-      if (effectiveDoc.document_type.name === 'Rechnung') {
-        const xmlString = buildZugferdXml(effectiveDoc, firma)
-        pdfBlob = await embedZugferdXml(pdfBlob, xmlString)
-      }
-
-      // ── 3. PDF-Dateiname bestimmen ──
+      // ── 1. Dateiname bestimmen ──
       const fileName = `${effectiveDoc.document_number}.pdf`
 
-      // ── 4. Upload-Verzeichnis ermitteln ──
+      // ── 2. Upload-Verzeichnis ermitteln ──
       const typeFolderKey = effectiveDoc.document_type.name === 'Rechnung'
         ? 'documents_folder_rechnung'
         : 'documents_folder_angebot'
       const typeFolder = appSettings?.[typeFolderKey] ?? null
 
-      // ── 5. Upload via graph-service ──
+      // ── 3. PDF via generate-invoice-docx erzeugen & hochladen ──
       const { data: { session } } = await supabase.auth.getSession()
 
-      // PDF als base64 für JSON-Transport
-      const pdfArrayBuffer = await pdfBlob.arrayBuffer()
-      const pdfBase64 = btoa(String.fromCharCode(...new Uint8Array(pdfArrayBuffer)))
-
       const res = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/graph-service`,
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-invoice-docx`,
         {
           method: 'POST',
           headers: {
@@ -363,21 +344,20 @@ export default function DocumentForm() {
             Authorization: `Bearer ${session?.access_token}`,
           },
           body: JSON.stringify({
-            action: 'uploadPdf',
-            payload: {
-              fileName,
-              pdfBase64,
-              // Zielverzeichnis: Nutzungs-Ordner hat Vorrang
-              folderUrl: (usageId && linkedUsage?.link_url) ? linkedUsage.link_url : null,
-              folderPath: (usageId && linkedUsage?.link_url) ? null : typeFolder,
-            },
+            document: effectiveDoc,
+            items: pdfItems,
+            firma,
+            fileName,
+            // Zielverzeichnis: Nutzungs-Ordner hat Vorrang
+            folderUrl:  (usageId && linkedUsage?.link_url) ? linkedUsage.link_url : null,
+            folderPath: (usageId && linkedUsage?.link_url) ? null : typeFolder,
           }),
         }
       )
       const json = await res.json()
-      if (!json.success) throw new Error(json.error ?? 'Fehler beim PDF-Upload')
+      if (!json.success) throw new Error(json.error ?? 'Fehler beim PDF-Erstellen')
 
-      // ── 6. Dokument als finalisiert markieren ──
+      // ── 4. Dokument als finalisiert markieren ──
       await updateDoc.mutateAsync({
         id,
         is_finalized: true,
@@ -385,13 +365,19 @@ export default function DocumentForm() {
         pdf_created_at: new Date().toISOString(),
       })
 
-      // ── 7. Direktdownload anbieten ──
-      const url = URL.createObjectURL(pdfBlob)
-      const a   = document.createElement('a')
-      a.href     = url
-      a.download = fileName
-      a.click()
-      URL.revokeObjectURL(url)
+      // ── 5. Direktdownload aus base64 ──
+      if (json.pdfBase64) {
+        const pdfBin = atob(json.pdfBase64)
+        const pdfBytes = new Uint8Array(pdfBin.length)
+        for (let i = 0; i < pdfBin.length; i++) pdfBytes[i] = pdfBin.charCodeAt(i)
+        const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' })
+        const url = URL.createObjectURL(pdfBlob)
+        const a   = document.createElement('a')
+        a.href     = url
+        a.download = fileName
+        a.click()
+        URL.revokeObjectURL(url)
+      }
 
     } catch (err: any) {
       setPdfError(err.message ?? 'Unbekannter Fehler')

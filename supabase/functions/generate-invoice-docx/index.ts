@@ -1,0 +1,537 @@
+// supabase/functions/generate-invoice-docx/index.ts
+//
+// Füllt ein Word-Briefkopf-Template (aus OneDrive) mit Rechnungsdaten,
+// konvertiert es via Microsoft Graph API zu PDF und lädt das PDF hoch.
+//
+// Benötigte Env-Variablen (dieselben wie graph-service):
+//   GRAPH_TENANT_ID
+//   GRAPH_CLIENT_ID
+//   GRAPH_CLIENT_SECRET
+//   GRAPH_DRIVE_ID
+//   GRAPH_INVOICE_TEMPLATE_PATH  — z.B. /FLOX/Templates/Briefkopf_naf.docx
+
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+
+// ─── Env ──────────────────────────────────────────────────────────────────────
+const TENANT_ID     = Deno.env.get('GRAPH_TENANT_ID')!
+const CLIENT_ID     = Deno.env.get('GRAPH_CLIENT_ID')!
+const CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET')!
+const DRIVE_ID      = Deno.env.get('GRAPH_DRIVE_ID')!
+// Pfad zum Template im Drive, z.B. "/FLOX/Templates/Briefkopf_naf.docx"
+const TEMPLATE_PATH = Deno.env.get('GRAPH_INVOICE_TEMPLATE_PATH') ?? '/FLOX/Templates/Briefkopf_naf.docx'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+// ─── Typen ────────────────────────────────────────────────────────────────────
+interface DocumentItem {
+  position: number
+  description: string
+  quantity: number
+  gross_unit_price: number
+  vat_rate: number
+}
+
+interface Contact {
+  first_name?: string | null
+  last_name?: string | null
+  company_name?: string | null
+  is_company?: boolean
+  contact_addresses?: Array<{
+    street?: string | null
+    street_number?: string | null
+    postal_code?: string | null
+    city?: string | null
+    country?: string | null
+    is_primary?: boolean
+  }>
+}
+
+interface DocumentData {
+  document_number: string
+  date: string
+  service_period_from?: string | null
+  service_period_to?: string | null
+  document_type: { name: string }
+  contact: Contact | null
+}
+
+interface FirmaData {
+  name: string
+  ustid?: string | null
+  bankname?: string | null
+  iban?: string | null
+  bic?: string | null
+  geschaeftsfuehrer?: string | null
+}
+
+interface RequestPayload {
+  document: DocumentData
+  items: DocumentItem[]
+  firma: FirmaData
+  folderUrl?: string | null
+  folderPath?: string | null
+  fileName: string
+}
+
+// ─── Graph Token ──────────────────────────────────────────────────────────────
+async function getGraphToken(): Promise<string> {
+  const url = `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: CLIENT_ID,
+    client_secret: CLIENT_SECRET,
+    scope: 'https://graph.microsoft.com/.default',
+  })
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  })
+  if (!res.ok) throw new Error(`Token-Fehler: ${await res.text()}`)
+  const data = await res.json()
+  return data.access_token
+}
+
+// ─── Template von OneDrive laden ──────────────────────────────────────────────
+async function loadTemplate(token: string): Promise<Uint8Array> {
+  const url = `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:${TEMPLATE_PATH}:/content`
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) {
+    throw new Error(`Template konnte nicht geladen werden (${TEMPLATE_PATH}): ${await res.text()}`)
+  }
+  const buf = await res.arrayBuffer()
+  return new Uint8Array(buf)
+}
+
+// ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = iso.split('T')[0].split('-')
+  return `${d[2]}.${d[1]}.${d[0]}`
+}
+
+function fmtMoney(val: number): string {
+  return val.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+// ─── OOXML-Bausteine ──────────────────────────────────────────────────────────
+
+// Gemeinsamer pPr-Block (passend zum Template-Stil)
+const basePPr = `<w:pPr><w:tabs><w:tab w:val="center" w:leader="none" w:pos="1560"/></w:tabs><w:spacing w:after="0" w:line="276" w:lineRule="auto"/><w:ind w:right="1191"/><w:jc w:val="both"/><w:rPr><w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/><w:color w:val="000000"/></w:rPr></w:pPr>`
+
+function run(text: string, bold = false): string {
+  const b = bold ? '<w:b/><w:bCs/>' : ''
+  return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b}</w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`
+}
+
+function para(content: string, pPr = basePPr): string {
+  return `<w:p>${pPr}${content}</w:p>`
+}
+
+function emptyPara(): string {
+  return `<w:p>${basePPr}</w:p>`
+}
+
+// ─── Adressblock ─────────────────────────────────────────────────────────────
+function buildAdresse(contact: Contact | null): string {
+  if (!contact) return para(run(''))
+  const lines: string[] = []
+
+  if (contact.is_company && contact.company_name) {
+    lines.push(contact.company_name)
+  } else {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ')
+    if (name) lines.push(name)
+    if (contact.company_name) lines.push(contact.company_name)
+  }
+
+  const addr = contact.contact_addresses?.find(a => a.is_primary) ?? contact.contact_addresses?.[0]
+  if (addr) {
+    const street = [addr.street, addr.street_number].filter(Boolean).join(' ')
+    if (street) lines.push(street)
+    const city = [addr.postal_code, addr.city].filter(Boolean).join(' ')
+    if (city) lines.push(city)
+    if (addr.country && addr.country !== 'Deutschland') lines.push(addr.country)
+  }
+
+  if (lines.length === 0) return para(run(''))
+  return lines.map(l => para(run(l))).join('')
+}
+
+// ─── Anrede ───────────────────────────────────────────────────────────────────
+function buildAnrede(contact: Contact | null): string {
+  if (!contact || (!contact.first_name && !contact.last_name) || contact.is_company) {
+    return para(run('Sehr geehrte Damen und Herren,'))
+  }
+  return para(run(`Sehr geehrte/r ${esc(contact.last_name ?? '')},`))
+}
+
+// ─── Re-Daten ─────────────────────────────────────────────────────────────────
+function buildReDaten(doc: DocumentData): string {
+  const isRe = doc.document_type.name === 'Rechnung'
+  const lines: string[] = []
+  lines.push(`${isRe ? 'Rechnungsnummer' : 'Angebotsnummer'}: ${doc.document_number}`)
+  lines.push(`Datum: ${fmtDate(doc.date)}`)
+  if (doc.service_period_from || doc.service_period_to) {
+    const from = fmtDate(doc.service_period_from)
+    const to   = fmtDate(doc.service_period_to)
+    if (from && to) lines.push(`Leistungszeitraum: ${from} – ${to}`)
+    else if (from)  lines.push(`Leistungszeitraum ab: ${from}`)
+  }
+  return lines.map(l => para(run(l))).join('')
+}
+
+// ─── Positionen-Tabelle ───────────────────────────────────────────────────────
+function buildPositionenTabelle(items: DocumentItem[]): string {
+  // Spaltenbreiten in Twips (1/1440 Zoll): Pos | Beschreibung | Menge | EP | GP
+  const cols = [600, 4720, 600, 1400, 1400]
+  const totalW = cols.reduce((a, b) => a + b, 0)
+
+  function tcell(
+    text: string,
+    width: number,
+    opts: { bold?: boolean; align?: 'left' | 'center' | 'right'; fill?: string } = {}
+  ): string {
+    const { bold = false, align = 'left', fill } = opts
+    const jc  = align === 'right' ? 'right' : align === 'center' ? 'center' : 'left'
+    const shd = fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''
+    const b   = bold ? '<w:b/><w:bCs/>' : ''
+    return `<w:tc>
+      <w:tcPr>
+        <w:tcW w:w="${width}" w:type="dxa"/>
+        ${shd}
+        <w:tcBorders>
+          <w:top    w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:left   w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:right  w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        </w:tcBorders>
+        <w:tcMar>
+          <w:left  w:w="80" w:type="dxa"/>
+          <w:right w:w="80" w:type="dxa"/>
+        </w:tcMar>
+      </w:tcPr>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="40" w:before="40"/>
+          <w:jc w:val="${jc}"/>
+          <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="18"/><w:szCs w:val="18"/>${b}</w:rPr>
+          <w:t xml:space="preserve">${esc(text)}</w:t>
+        </w:r>
+      </w:p>
+    </w:tc>`
+  }
+
+  function trow(cells: string): string {
+    return `<w:tr>${cells}</w:tr>`
+  }
+
+  const headerRow = trow(
+    tcell('Pos.',        cols[0], { bold: true, align: 'center', fill: 'D9D9D9' }) +
+    tcell('Beschreibung', cols[1], { bold: true, fill: 'D9D9D9' }) +
+    tcell('Menge',       cols[2], { bold: true, align: 'center', fill: 'D9D9D9' }) +
+    tcell('EP (€)',      cols[3], { bold: true, align: 'right',  fill: 'D9D9D9' }) +
+    tcell('GP (€)',      cols[4], { bold: true, align: 'right',  fill: 'D9D9D9' })
+  )
+
+  const dataRows = items.map(it => {
+    const ep = it.gross_unit_price
+    const gp = ep * it.quantity
+    return trow(
+      tcell(String(it.position),                         cols[0], { align: 'center' }) +
+      tcell(it.description,                               cols[1]) +
+      tcell(String(it.quantity).replace('.', ','),        cols[2], { align: 'center' }) +
+      tcell(fmtMoney(ep),                                 cols[3], { align: 'right' }) +
+      tcell(fmtMoney(gp),                                 cols[4], { align: 'right' })
+    )
+  }).join('')
+
+  return `<w:tbl>
+    <w:tblPr>
+      <w:tblW w:w="${totalW}" w:type="dxa"/>
+      <w:tblBorders>
+        <w:top    w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        <w:left   w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        <w:right  w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        <w:insideH w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>
+        <w:insideV w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>
+      </w:tblBorders>
+    </w:tblPr>
+    <w:tblGrid>${cols.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>
+    ${headerRow}${dataRows}
+  </w:tbl>${emptyPara()}`
+}
+
+// ─── MwSt-Box ─────────────────────────────────────────────────────────────────
+function buildMwstBox(items: DocumentItem[]): string {
+  const groups = new Map<number, number>()
+  for (const it of items) {
+    const netto = (it.gross_unit_price * it.quantity) / (1 + it.vat_rate / 100)
+    groups.set(it.vat_rate, (groups.get(it.vat_rate) ?? 0) + netto)
+  }
+  const bruttoGesamt = items.reduce((s, it) => s + it.gross_unit_price * it.quantity, 0)
+  const nettoGesamt  = items.reduce((s, it) => s + (it.gross_unit_price * it.quantity) / (1 + it.vat_rate / 100), 0)
+  const mwstGesamt   = bruttoGesamt - nettoGesamt
+
+  const lines: string[] = []
+  for (const [rate, netto] of groups.entries()) {
+    const mwst = netto * rate / 100
+    lines.push(`Nettobetrag (${rate} % MwSt.): ${fmtMoney(netto)} €  |  MwSt.: ${fmtMoney(mwst)} €`)
+  }
+  if (groups.size > 1) {
+    lines.push(`Netto gesamt: ${fmtMoney(nettoGesamt)} €  |  MwSt. gesamt: ${fmtMoney(mwstGesamt)} €`)
+  }
+  lines.push(`Rechnungsbetrag gesamt: ${fmtMoney(bruttoGesamt)} €`)
+  return lines.map((l, i) => para(run(l, i === lines.length - 1))).join('')
+}
+
+// ─── Zahlungshinweis ──────────────────────────────────────────────────────────
+function buildZahlungshinweis(doc: DocumentData, firma: FirmaData): string {
+  if (doc.document_type.name !== 'Rechnung') {
+    return para(run('Dieses Angebot ist freibleibend und gilt 30 Tage ab Ausstellungsdatum.'))
+  }
+  const lines: string[] = [
+    'Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen auf folgendes Konto:',
+  ]
+  if (firma.bankname) lines.push(firma.bankname)
+  if (firma.iban)     lines.push(`IBAN: ${firma.iban}`)
+  if (firma.bic)      lines.push(`BIC: ${firma.bic}`)
+  lines.push(`Verwendungszweck: ${doc.document_number}`)
+  return lines.map(l => para(run(l))).join('')
+}
+
+// ─── DOCX-Template befüllen (ZIP-Manipulation ohne externe Lib) ───────────────
+//
+// Eine .docx-Datei ist ein ZIP-Archiv. Wir brauchen nur:
+//   1. ZIP entpacken  → fflate.unzipSync
+//   2. word/document.xml patchen
+//   3. ZIP neu packen → fflate.zipSync
+//
+async function fillTemplate(
+  templateBytes: Uint8Array,
+  replacements: Map<string, string>
+): Promise<Uint8Array> {
+  const { unzipSync, zipSync, strToU8, strFromU8 } =
+    await import('https://esm.sh/fflate@0.8.2')
+
+  const unzipped = unzipSync(templateBytes)
+
+  const docXmlBytes = unzipped['word/document.xml']
+  if (!docXmlBytes) throw new Error('word/document.xml nicht im Template gefunden')
+
+  let xml = strFromU8(docXmlBytes as Uint8Array)
+
+  for (const [placeholder, replacement] of replacements.entries()) {
+    // Suche <w:t>{{PH}}</w:t> oder <w:t xml:space="preserve">{{PH}}</w:t>
+    let textIdx = xml.indexOf(`<w:t>${placeholder}</w:t>`)
+    if (textIdx === -1) textIdx = xml.indexOf(`<w:t xml:space="preserve">${placeholder}</w:t>`)
+    if (textIdx === -1) {
+      console.warn(`Platzhalter ${placeholder} nicht gefunden — wird übersprungen`)
+      continue
+    }
+
+    // Rückwärts: Anfang des umgebenden <w:p …>
+    let paraStart = xml.lastIndexOf('<w:p ', textIdx)
+    if (paraStart === -1) paraStart = xml.lastIndexOf('<w:p>', textIdx)
+    if (paraStart === -1) { console.warn(`Absatzbeginn für ${placeholder} nicht gefunden`); continue }
+
+    // Vorwärts: Ende </w:p>
+    const paraEnd = xml.indexOf('</w:p>', textIdx)
+    if (paraEnd === -1) { console.warn(`Absatzende für ${placeholder} nicht gefunden`); continue }
+
+    xml = xml.slice(0, paraStart) + replacement + xml.slice(paraEnd + 6)
+  }
+
+  const newFiles: Record<string, Uint8Array> = {}
+  for (const [name, bytes] of Object.entries(unzipped)) {
+    newFiles[name] = name === 'word/document.xml'
+      ? strToU8(xml)
+      : (bytes as Uint8Array)
+  }
+
+  return zipSync(newFiles, { level: 6 })
+}
+
+// ─── Graph: DOCX hochladen ────────────────────────────────────────────────────
+async function uploadDocx(
+  token: string,
+  content: Uint8Array,
+  path: string
+): Promise<{ id: string; webUrl: string }> {
+  const url = `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:${path}:/content`
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    },
+    body: content,
+  })
+  if (!res.ok) throw new Error(`DOCX-Upload fehlgeschlagen: ${await res.text()}`)
+  const data = await res.json()
+  return { id: data.id, webUrl: data.webUrl }
+}
+
+// ─── Graph: DOCX → PDF konvertieren ──────────────────────────────────────────
+async function convertToPdf(token: string, itemId: string): Promise<Uint8Array> {
+  const url = `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/items/${itemId}/content?format=pdf`
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'follow',
+  })
+  if (!res.ok) throw new Error(`PDF-Konvertierung fehlgeschlagen: ${await res.text()}`)
+  return new Uint8Array(await res.arrayBuffer())
+}
+
+// ─── Graph: PDF hochladen ─────────────────────────────────────────────────────
+async function uploadPdf(
+  token: string,
+  pdfBytes: Uint8Array,
+  path: string
+): Promise<{ id: string; webUrl: string; downloadUrl: string }> {
+  const url = `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:${path}:/content`
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/pdf',
+    },
+    body: pdfBytes,
+  })
+  if (!res.ok) throw new Error(`PDF-Upload fehlgeschlagen: ${await res.text()}`)
+  const data = await res.json()
+  return {
+    id:          data.id,
+    webUrl:      data.webUrl,
+    downloadUrl: data['@microsoft.graph.downloadUrl'] ?? data.webUrl,
+  }
+}
+
+// ─── Zielordner aus folderUrl oder folderPath auflösen ────────────────────────
+async function resolveFolder(
+  token: string,
+  folderUrl?: string | null,
+  folderPath?: string | null
+): Promise<string> {
+  if (folderUrl) {
+    const metaRes = await fetch(
+      `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root?$select=webUrl`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+    const meta = await metaRes.json()
+    const rootWebUrl: string = meta.webUrl ?? ''
+    const rel = decodeURIComponent(folderUrl.replace(rootWebUrl, '')).replace(/^\/+|\/+$/g, '')
+    return rel ? `/${rel}` : ''
+  }
+  if (folderPath) {
+    const clean = folderPath.replace(/^\/+|\/+$/g, '')
+    return clean ? `/${clean}` : ''
+  }
+  return ''
+}
+
+// ─── Haupthandler ─────────────────────────────────────────────────────────────
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const { document: doc, items, firma, folderUrl, folderPath, fileName } =
+      await req.json() as RequestPayload
+
+    if (!doc || !items || !firma || !fileName) {
+      throw new Error('Fehlende Pflichtfelder: document, items, firma, fileName')
+    }
+
+    // ── 1. Graph Token ──
+    const token = await getGraphToken()
+
+    // ── 2. Template von OneDrive laden ──
+    const templateBytes = await loadTemplate(token)
+
+    // ── 3. OOXML-Ersetzungen aufbauen ──
+    const isRe     = doc.document_type.name === 'Rechnung'
+    const betreff  = isRe
+      ? `Rechnung ${doc.document_number}`
+      : `Angebot ${doc.document_number}`
+
+    const unterschrift = firma.geschaeftsfuehrer ?? 'Oliver Reetz'
+
+    const replacements = new Map<string, string>([
+      ['{{ADRESSE}}',            buildAdresse(doc.contact)],
+      ['{{BETREFF}}',            para(run(betreff, true))],
+      ['{{RE_DATEN}}',           buildReDaten(doc)],
+      ['{{POSITIONEN_TABELLE}}', buildPositionenTabelle(items)],
+      ['{{MWST_BOX}}',           buildMwstBox(items)],
+      ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
+      ['{{ANREDE}}',             buildAnrede(doc.contact)],
+      ['{{UNTERSCHRIFT}}',       para(run(unterschrift))],
+      ['{{UNTERSCHRIFT_TITEL}}', para(run(firma.name))],
+    ])
+
+    // ── 4. Template befüllen ──
+    const filledDocx = await fillTemplate(templateBytes, replacements)
+
+    // ── 5. Zielordner ermitteln ──
+    const folder = await resolveFolder(token, folderUrl, folderPath)
+
+    // ── 6. Befülltes DOCX temporär hochladen ──
+    const docxName = fileName.replace(/\.pdf$/i, '.docx')
+    const tempPath = `/FLOX/_temp/${docxName}`
+    const { id: docxId } = await uploadDocx(token, filledDocx, tempPath)
+
+    // ── 7. DOCX → PDF via Graph API ──
+    const pdfBytes = await convertToPdf(token, docxId)
+
+    // ── 8. PDF am endgültigen Ort speichern ──
+    const pdfPath   = folder ? `${folder}/${fileName}` : `/${fileName}`
+    const pdfResult = await uploadPdf(token, pdfBytes, pdfPath)
+
+    // ── 9. Temporäre DOCX löschen ──
+    fetch(
+      `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/items/${docxId}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    ).catch(() => { /* nicht kritisch */ })
+
+    // ── 10. Antwort: PDF-URL + base64 für direkten Browser-Download ──
+    const pdfBase64 = btoa(String.fromCharCode(...pdfBytes))
+
+    return new Response(
+      JSON.stringify({
+        success:     true,
+        webUrl:      pdfResult.webUrl,
+        downloadUrl: pdfResult.downloadUrl,
+        pdfBase64,
+        fileName,
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.error('generate-invoice-docx Fehler:', msg)
+    return new Response(
+      JSON.stringify({ success: false, error: msg }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+})
