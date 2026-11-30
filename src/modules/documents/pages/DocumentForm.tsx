@@ -7,7 +7,7 @@ import {
   type DocumentItem,
 } from '@/modules/documents/hooks/useDocuments'
 import { useContacts } from '@/hooks/useContacts'
-import { usePropertyUsage } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsage, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 import { generateDocumentPdfBlob, type FirmaData } from '@/modules/documents/pdf/DocumentPdf'
@@ -90,6 +90,8 @@ export default function DocumentForm() {
   const [contactId, setContactId] = useState(prefill?.contact_id ?? '')
   const [contactSearch, setContactSearch] = useState('')
   const [usageId, setUsageId] = useState(prefill?.usage_id ?? '')
+  const [usageSearch, setUsageSearch] = useState('')
+  const [usageDropdownOpen, setUsageDropdownOpen] = useState(false)
   const [subjectLine2, setSubjectLine2] = useState(prefill?.subject_line2 ?? '')
   const [serviceFrom, setServiceFrom] = useState(prefill?.service_from ?? '')
   const [serviceTo, setServiceTo] = useState(prefill?.service_to ?? '')
@@ -136,6 +138,22 @@ export default function DocumentForm() {
 
   // ─── Nutzungs-Verknüpfung ───────────────────────────────────────────────────
   const { data: linkedUsage } = usePropertyUsage(usageId)
+  const { data: allUsages = [] } = usePropertyUsages()
+
+  function usageLabel(u: (typeof allUsages)[0]): string {
+    const unit = (u as any).unit?.name ?? 'Einheit'
+    const contact = (u as any).contact
+    const contactName = contact
+      ? contact.is_company
+        ? (contact.company_name ?? '')
+        : [contact.first_name, contact.last_name].filter(Boolean).join(' ')
+      : ''
+    return contactName ? `${unit} – ${contactName}` : unit
+  }
+
+  const filteredUsages = usageSearch.trim()
+    ? allUsages.filter(u => usageLabel(u).toLowerCase().includes(usageSearch.toLowerCase()))
+    : allUsages
 
   // ─── Kontakt-Suche ──────────────────────────────────────────────────────────
   const filteredContacts = contacts.filter(c => {
@@ -723,7 +741,7 @@ export default function DocumentForm() {
               {usageId && linkedUsage ? (
                 <div className="p-3 bg-gray-50 rounded-md text-sm space-y-1">
                   <div className="font-medium text-gray-800">
-                    {(linkedUsage as any).unit?.name ?? 'Einheit'}
+                    {usageLabel(linkedUsage as any)}
                   </div>
                   <div className="text-gray-500 text-xs">
                     {fmtDate(linkedUsage.date_from)} – {fmtDate(linkedUsage.date_to)}
@@ -734,18 +752,50 @@ export default function DocumentForm() {
                     <div className="text-xs text-amber-600">⚠ Kein Verzeichnis – PDF-Erstellung gesperrt</div>
                   )}
                   {!isFinalized && (
-                    <button className="text-xs text-blue-600 hover:underline" onClick={() => setUsageId('')}>
+                    <button className="text-xs text-blue-600 hover:underline" onClick={() => { setUsageId(''); setUsageSearch('') }}>
                       Verknüpfung entfernen
                     </button>
                   )}
                 </div>
               ) : !isFinalized ? (
-                <Input
-                  placeholder="Nutzungs-ID eintragen…"
-                  value={usageId}
-                  onChange={e => setUsageId(e.target.value)}
-                  className="font-mono text-xs"
-                />
+                <div className="relative">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
+                    <Input
+                      placeholder="Einheit oder Mieter suchen…"
+                      value={usageSearch}
+                      onChange={e => { setUsageSearch(e.target.value); setUsageDropdownOpen(true) }}
+                      onFocus={() => setUsageDropdownOpen(true)}
+                      onBlur={() => setTimeout(() => setUsageDropdownOpen(false), 150)}
+                      className="pl-8 text-sm"
+                    />
+                  </div>
+                  {usageDropdownOpen && filteredUsages.length > 0 && (
+                    <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-56 overflow-y-auto">
+                      {filteredUsages.map(u => (
+                        <button
+                          key={u.id}
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0"
+                          onMouseDown={() => {
+                            setUsageId(u.id)
+                            setUsageSearch('')
+                            setUsageDropdownOpen(false)
+                          }}
+                        >
+                          <div className="font-medium text-gray-800">{usageLabel(u)}</div>
+                          <div className="text-xs text-gray-400">
+                            {fmtDate(u.date_from)} – {fmtDate(u.date_to)}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {usageDropdownOpen && usageSearch.trim() && filteredUsages.length === 0 && (
+                    <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-sm px-3 py-2 text-sm text-gray-400">
+                      Keine Nutzung gefunden
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="text-sm text-gray-400">Keine Verknüpfung</div>
               )}
