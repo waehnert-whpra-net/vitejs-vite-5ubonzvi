@@ -13,10 +13,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 
 // ─── Env ──────────────────────────────────────────────────────────────────────
-const TENANT_ID     = Deno.env.get('GRAPH_TENANT_ID')!
-const CLIENT_ID     = Deno.env.get('GRAPH_CLIENT_ID')!
-const CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET')!
-const DRIVE_ID      = Deno.env.get('GRAPH_DRIVE_ID')!
+const TENANT_ID     = Deno.env.get('GRAPH_TENANT_ID') ?? ''
+const CLIENT_ID     = Deno.env.get('GRAPH_CLIENT_ID') ?? ''
+const CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET') ?? ''
+const DRIVE_ID      = Deno.env.get('GRAPH_DRIVE_ID') ?? ''
 // Pfad zum Template im Drive, z.B. "/FLOX/Templates/Briefkopf_naf.docx"
 const TEMPLATE_PATH = Deno.env.get('GRAPH_INVOICE_TEMPLATE_PATH') ?? '/FLOX/Templates/Briefkopf_naf.docx'
 
@@ -462,11 +462,19 @@ serve(async (req) => {
       throw new Error('Fehlende Pflichtfelder: document, items, firma, fileName')
     }
 
+    if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET || !DRIVE_ID) {
+      throw new Error(`Env-Variablen fehlen: TENANT=${!!TENANT_ID} CLIENT=${!!CLIENT_ID} SECRET=${!!CLIENT_SECRET} DRIVE=${!!DRIVE_ID}`)
+    }
+
     // ── 1. Graph Token ──
+    console.log('Schritt 1: Graph Token holen…')
     const token = await getGraphToken()
+    console.log('Schritt 1 OK: Token erhalten')
 
     // ── 2. Template von OneDrive laden ──
+    console.log(`Schritt 2: Template laden von ${TEMPLATE_PATH}…`)
     const templateBytes = await loadTemplate(token)
+    console.log(`Schritt 2 OK: Template geladen (${templateBytes.length} bytes)`)
 
     // ── 3. OOXML-Ersetzungen aufbauen ──
     const isRe     = doc.document_type.name === 'Rechnung'
@@ -492,19 +500,27 @@ serve(async (req) => {
     const filledDocx = await fillTemplate(templateBytes, replacements)
 
     // ── 5. Zielordner ermitteln ──
+    console.log('Schritt 5: Zielordner ermitteln…')
     const folder = await resolveFolder(token, folderUrl, folderPath)
+    console.log(`Schritt 5 OK: Ordner = "${folder}"`)
 
     // ── 6. Befülltes DOCX temporär hochladen ──
     const docxName = fileName.replace(/\.pdf$/i, '.docx')
     const tempPath = `/FLOX/_temp/${docxName}`
+    console.log(`Schritt 6: DOCX hochladen nach ${tempPath}…`)
     const { id: docxId } = await uploadDocx(token, filledDocx, tempPath)
+    console.log(`Schritt 6 OK: DOCX-ID = ${docxId}`)
 
     // ── 7. DOCX → PDF via Graph API ──
+    console.log('Schritt 7: DOCX → PDF konvertieren…')
     const pdfBytes = await convertToPdf(token, docxId)
+    console.log(`Schritt 7 OK: PDF erhalten (${pdfBytes.length} bytes)`)
 
     // ── 8. PDF am endgültigen Ort speichern ──
-    const pdfPath   = folder ? `${folder}/${fileName}` : `/${fileName}`
+    const pdfPath   = folder ? `${folder}/${fileName}` : `/FLOX/${fileName}`
+    console.log(`Schritt 8: PDF hochladen nach ${pdfPath}…`)
     const pdfResult = await uploadPdf(token, pdfBytes, pdfPath)
+    console.log(`Schritt 8 OK: PDF-URL = ${pdfResult.webUrl}`)
 
     // ── 9. Temporäre DOCX löschen ──
     fetch(
@@ -513,7 +529,13 @@ serve(async (req) => {
     ).catch(() => { /* nicht kritisch */ })
 
     // ── 10. Antwort: PDF-URL + base64 für direkten Browser-Download ──
-    const pdfBase64 = btoa(String.fromCharCode(...pdfBytes))
+    // Chunked base64-Konvertierung (kein Stack-Overflow bei großen PDFs)
+    let binary = ''
+    const chunkSize = 8192
+    for (let i = 0; i < pdfBytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...pdfBytes.subarray(i, i + chunkSize))
+    }
+    const pdfBase64 = btoa(binary)
 
     return new Response(
       JSON.stringify({
