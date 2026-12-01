@@ -221,6 +221,17 @@ function buildGrussformel(contact: Contact | null): string {
   return para(run('Mit freundlichen Grüßen'))
 }
 
+// ─── Bankverbindung ───────────────────────────────────────────────────────────
+function buildBankverbindung(firma: FirmaData): string {
+  // Nur anzeigen wenn mindestens IBAN vorhanden
+  if (!firma.iban) return emptyPara()
+  const lines: string[] = []
+  if (firma.bankname) lines.push(`Bank: ${firma.bankname}`)
+  lines.push(`IBAN: ${firma.iban}`)
+  if (firma.bic) lines.push(`BIC: ${firma.bic}`)
+  return lines.map(l => para(run(esc(l)))).join('')
+}
+
 // ─── Einleitungssatz / Schlusssatz ────────────────────────────────────────────
 // Freie Texte pro Belegtyp; leer → leerer Absatz (Platzhalter bleibt harmlos)
 
@@ -558,6 +569,7 @@ serve(async (req) => {
       ['{{EINLEITUNGSSATZ}}',    buildEinleitungssatz(doc)],
       ['{{POSITIONEN_TABELLE}}', buildPositionenTabelle(items)],
       ['{{MWST_BOX}}',           buildMwstBox(items)],
+      ['{{BANKVERBINDUNG}}',     buildBankverbindung(firma)],
       ['{{SCHLUSSSATZ}}',        buildSchlusssatz(doc, firma)],
       ['{{GRUSSFORMEL}}',        buildGrussformel(doc.contact)],
       ['{{UNTERSCHRIFT}}',       para(run(unterschrift))],
