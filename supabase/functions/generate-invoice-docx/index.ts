@@ -222,13 +222,13 @@ function buildGrussformel(contact: Contact | null): string {
 }
 
 // ─── Bankverbindung ───────────────────────────────────────────────────────────
-function buildBankverbindung(firma: FirmaData): string {
-  // Nur anzeigen wenn mindestens IBAN vorhanden
+function buildBankverbindung(firma: FirmaData, doc: DocumentData): string {
+  // Nur anzeigen wenn IBAN vorhanden
   if (!firma.iban) return emptyPara()
-  const lines: string[] = []
-  if (firma.bankname) lines.push(`Bank: ${firma.bankname}`)
-  lines.push(`IBAN: ${firma.iban}`)
-  if (firma.bic) lines.push(`BIC: ${firma.bic}`)
+  const lines: string[] = [
+    `IBAN: ${firma.iban}`,
+    `Verwendungszweck: ${doc.document_number}`,
+  ]
   return lines.map(l => para(run(esc(l)))).join('')
 }
 
@@ -569,7 +569,7 @@ serve(async (req) => {
       ['{{EINLEITUNGSSATZ}}',    buildEinleitungssatz(doc)],
       ['{{POSITIONEN_TABELLE}}', buildPositionenTabelle(items)],
       ['{{MWST_BOX}}',           buildMwstBox(items)],
-      ['{{BANKVERBINDUNG}}',     buildBankverbindung(firma)],
+      ['{{BANKVERBINDUNG}}',     buildBankverbindung(firma, doc)],
       ['{{SCHLUSSSATZ}}',        buildSchlusssatz(doc, firma)],
       ['{{GRUSSFORMEL}}',        buildGrussformel(doc.contact)],
       ['{{UNTERSCHRIFT}}',       para(run(unterschrift))],
