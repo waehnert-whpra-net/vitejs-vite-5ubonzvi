@@ -269,7 +269,7 @@ export default function DocumentForm() {
     // Beleg direkt aus der DB laden (nicht auf React Query Cache angewiesen)
     const { data: freshDoc, error: fetchErr } = await supabase
       .from('documents')
-      .select(`*, document_type:document_types(*), contact:contacts(id, first_name, last_name, company_name, is_company, contact_addresses(street, street_number, postal_code, city, country, is_primary))`)
+      .select(`*, document_type:document_types(*), contact:contacts(id, first_name, last_name, company_name, is_company, salutation_id, contact_addresses(street, street_number, postal_code, city, country, is_primary), contact_communications(comm_type, value, label, is_primary))`)
       .eq('id', id)
       .single()
     if (fetchErr || !freshDoc) {

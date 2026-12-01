@@ -60,6 +60,8 @@ const COMM_TYPES = [
   { value: 'web', label: 'Website' },
   { value: 'linkedin', label: 'LinkedIn' },
   { value: 'xing', label: 'Xing' },
+  { value: 'anrede', label: 'Anrede (Brief)' },
+  { value: 'grussformel', label: 'Grußformel (Brief)' },
   { value: 'sonstige', label: 'Sonstige' },
 ]
 

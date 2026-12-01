@@ -34,11 +34,19 @@ interface DocumentItem {
   vat_rate: number
 }
 
+interface ContactCommunication {
+  comm_type: string
+  value: string
+  label?: string | null
+  is_primary?: boolean
+}
+
 interface Contact {
   first_name?: string | null
   last_name?: string | null
   company_name?: string | null
   is_company?: boolean
+  salutation_id?: string | null
   contact_addresses?: Array<{
     street?: string | null
     street_number?: string | null
@@ -47,6 +55,7 @@ interface Contact {
     country?: string | null
     is_primary?: boolean
   }>
+  contact_communications?: ContactCommunication[]
 }
 
 interface DocumentData {
@@ -54,6 +63,7 @@ interface DocumentData {
   date: string
   service_period_from?: string | null
   service_period_to?: string | null
+  subject_line2?: string | null
   document_type: { name: string }
   contact: Contact | null
 }
@@ -173,24 +183,62 @@ function buildAdresse(contact: Contact | null): string {
 }
 
 // ─── Anrede ───────────────────────────────────────────────────────────────────
+// Hilfsfunktion: Kommunikationseintrag eines bestimmten Typs finden
+function getCommValue(contact: Contact | null, type: string): string | null {
+  if (!contact?.contact_communications) return null
+  const entry = contact.contact_communications.find(c => c.comm_type === type)
+  return entry?.value?.trim() || null
+}
+
 function buildAnrede(contact: Contact | null): string {
-  if (!contact || (!contact.first_name && !contact.last_name) || contact.is_company) {
+  // Zuerst: individuelle Anrede aus Kommunikationseinträgen
+  const custom = getCommValue(contact, 'anrede')
+  if (custom) return para(run(esc(custom)))
+
+  // Fallback: automatisch berechnet
+  if (!contact || contact.is_company) {
     return para(run('Sehr geehrte Damen und Herren,'))
   }
-  return para(run(`Sehr geehrte/r ${esc(contact.last_name ?? '')},`))
+  if (contact.first_name || contact.last_name) {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ')
+    return para(run(`Sehr geehrte/r ${esc(name)},`))
+  }
+  if (contact.company_name) {
+    return para(run(`Sehr geehrte Damen und Herren,`))
+  }
+  return para(run('Sehr geehrte Damen und Herren,'))
+}
+
+function buildGrussformel(contact: Contact | null): string {
+  // Zuerst: individuelle Grußformel aus Kommunikationseinträgen
+  const custom = getCommValue(contact, 'grussformel')
+  if (custom) return para(run(esc(custom)))
+  // Standard
+  return para(run('Mit freundlichen Grüßen'))
+}
+
+// ─── Betreff ──────────────────────────────────────────────────────────────────
+function buildBetreff(doc: DocumentData): string {
+  const isRe   = doc.document_type.name === 'Rechnung'
+  const line1  = `${isRe ? 'Rechnung' : 'Angebot'} ${doc.document_number}`
+  const line2  = doc.subject_line2?.trim() ?? ''
+  if (line2) {
+    return para(run(esc(line1), true)) + para(run(esc(line2), true))
+  }
+  return para(run(esc(line1), true))
 }
 
 // ─── Re-Daten ─────────────────────────────────────────────────────────────────
 function buildReDaten(doc: DocumentData): string {
-  const isRe = doc.document_type.name === 'Rechnung'
+  // Belegnummer entfällt (steht schon im Betreff)
   const lines: string[] = []
-  lines.push(`${isRe ? 'Rechnungsnummer' : 'Angebotsnummer'}: ${doc.document_number}`)
   lines.push(`Datum: ${fmtDate(doc.date)}`)
   if (doc.service_period_from || doc.service_period_to) {
     const from = fmtDate(doc.service_period_from)
     const to   = fmtDate(doc.service_period_to)
     if (from && to) lines.push(`Leistungszeitraum: ${from} – ${to}`)
     else if (from)  lines.push(`Leistungszeitraum ab: ${from}`)
+    else if (to)    lines.push(`Leistungszeitraum bis: ${to}`)
   }
   return lines.map(l => para(run(l))).join('')
 }
@@ -477,21 +525,17 @@ serve(async (req) => {
     console.log(`Schritt 2 OK: Template geladen (${templateBytes.length} bytes)`)
 
     // ── 3. OOXML-Ersetzungen aufbauen ──
-    const isRe     = doc.document_type.name === 'Rechnung'
-    const betreff  = isRe
-      ? `Rechnung ${doc.document_number}`
-      : `Angebot ${doc.document_number}`
-
     const unterschrift = firma.geschaeftsfuehrer ?? 'Oliver Reetz'
 
     const replacements = new Map<string, string>([
       ['{{ADRESSE}}',            buildAdresse(doc.contact)],
-      ['{{BETREFF}}',            para(run(betreff, true))],
+      ['{{BETREFF}}',            buildBetreff(doc)],
       ['{{RE_DATEN}}',           buildReDaten(doc)],
       ['{{POSITIONEN_TABELLE}}', buildPositionenTabelle(items)],
       ['{{MWST_BOX}}',           buildMwstBox(items)],
       ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
       ['{{ANREDE}}',             buildAnrede(doc.contact)],
+      ['{{GRUSSFORMEL}}',        buildGrussformel(doc.contact)],
       ['{{UNTERSCHRIFT}}',       para(run(unterschrift))],
       ['{{UNTERSCHRIFT_TITEL}}', para(run(firma.name))],
     ])
