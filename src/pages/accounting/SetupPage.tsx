@@ -27,14 +27,14 @@ export default function SetupPage() {
   const deleteDocType = useDeleteDocumentType()
 
   // Belegtypen-Editor
-  type DtDraft = { id?: string; name: string; prefix: string; sort_order: string; is_active: boolean }
+  type DtDraft = { id?: string; name: string; prefix: string; sort_order: string; is_active: boolean; einleitungssatz: string; schlusssatz: string }
   const [editingDt, setEditingDt] = useState<DtDraft | null>(null)
   const [dtSaving, setDtSaving] = useState(false)
   const [dtError, setDtError] = useState<string | null>(null)
   const [confirmDeleteDt, setConfirmDeleteDt] = useState<string | null>(null)
 
-  const startNewDt = () => setEditingDt({ name: '', prefix: '', sort_order: String((docTypes.length + 1) * 10), is_active: true })
-  const startEditDt = (dt: typeof docTypes[0]) => setEditingDt({ id: dt.id, name: dt.name, prefix: dt.prefix, sort_order: String(dt.sort_order), is_active: dt.is_active })
+  const startNewDt = () => setEditingDt({ name: '', prefix: '', sort_order: String((docTypes.length + 1) * 10), is_active: true, einleitungssatz: '', schlusssatz: '' })
+  const startEditDt = (dt: typeof docTypes[0]) => setEditingDt({ id: dt.id, name: dt.name, prefix: dt.prefix, sort_order: String(dt.sort_order), is_active: dt.is_active, einleitungssatz: dt.einleitungssatz ?? '', schlusssatz: dt.schlusssatz ?? '' })
 
   const saveDt = async () => {
     if (!editingDt) return
@@ -48,6 +48,8 @@ export default function SetupPage() {
         prefix: editingDt.prefix.trim().toUpperCase(),
         sort_order: parseInt(editingDt.sort_order) || 10,
         is_active: editingDt.is_active,
+        einleitungssatz: editingDt.einleitungssatz.trim() || null,
+        schlusssatz: editingDt.schlusssatz.trim() || null,
       })
       setEditingDt(null)
     } catch (e: any) {
@@ -347,6 +349,24 @@ export default function SetupPage() {
                     />
                     Aktiv
                   </label>
+                </div>
+                <div>
+                  <Label className="text-xs">Einleitungssatz <span className="text-gray-400 font-normal">(erscheint nach der Anrede; Platzhalter: <code>{'{{EINLEITUNGSSATZ}}'}</code>)</span></Label>
+                  <textarea
+                    className="mt-1 w-full min-h-16 p-2 rounded-md border border-input bg-white text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    placeholder="z.B. vielen Dank für Ihr Vertrauen. Anbei erhalten Sie unsere Leistungsübersicht."
+                    value={editingDt.einleitungssatz}
+                    onChange={e => setEditingDt(d => d && ({ ...d, einleitungssatz: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Schlusssatz <span className="text-gray-400 font-normal">(erscheint vor der Grußformel, ersetzt Zahlungshinweis; Platzhalter: <code>{'{{SCHLUSSSATZ}}'}</code>)</span></Label>
+                  <textarea
+                    className="mt-1 w-full min-h-16 p-2 rounded-md border border-input bg-white text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    placeholder="z.B. Bitte überweisen Sie den Betrag von … innerhalb von 14 Tagen auf unser Konto."
+                    value={editingDt.schlusssatz}
+                    onChange={e => setEditingDt(d => d && ({ ...d, schlusssatz: e.target.value }))}
+                  />
                 </div>
                 {dtError && <p className="text-xs text-red-600">{dtError}</p>}
                 <div className="flex gap-2">

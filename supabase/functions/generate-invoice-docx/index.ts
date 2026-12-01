@@ -64,7 +64,11 @@ interface DocumentData {
   service_period_from?: string | null
   service_period_to?: string | null
   subject_line2?: string | null
-  document_type: { name: string }
+  document_type: {
+    name: string
+    einleitungssatz?: string | null
+    schlusssatz?: string | null
+  }
   contact: Contact | null
 }
 
@@ -215,6 +219,25 @@ function buildGrussformel(contact: Contact | null): string {
   if (custom) return para(run(esc(custom)))
   // Standard
   return para(run('Mit freundlichen Grüßen'))
+}
+
+// ─── Einleitungssatz / Schlusssatz ────────────────────────────────────────────
+// Freie Texte pro Belegtyp; leer → leerer Absatz (Platzhalter bleibt harmlos)
+
+function buildEinleitungssatz(doc: DocumentData): string {
+  const text = doc.document_type.einleitungssatz?.trim() ?? ''
+  if (!text) return emptyPara()
+  // Mehrzeilige Texte (mit \n) als separate Absätze
+  return text.split('\n').map(line => para(run(esc(line.trim())))).join('')
+}
+
+function buildSchlusssatz(doc: DocumentData, firma: FirmaData): string {
+  const text = doc.document_type.schlusssatz?.trim() ?? ''
+  if (text) {
+    return text.split('\n').map(line => para(run(esc(line.trim())))).join('')
+  }
+  // Fallback: altes Verhalten (Zahlungshinweis bzw. Angebotsgültigkeit)
+  return buildZahlungshinweis(doc, firma)
 }
 
 // ─── Betreff ──────────────────────────────────────────────────────────────────
@@ -531,13 +554,16 @@ serve(async (req) => {
       ['{{ADRESSE}}',            buildAdresse(doc.contact)],
       ['{{BETREFF}}',            buildBetreff(doc)],
       ['{{RE_DATEN}}',           buildReDaten(doc)],
+      ['{{ANREDE}}',             buildAnrede(doc.contact)],
+      ['{{EINLEITUNGSSATZ}}',    buildEinleitungssatz(doc)],
       ['{{POSITIONEN_TABELLE}}', buildPositionenTabelle(items)],
       ['{{MWST_BOX}}',           buildMwstBox(items)],
-      ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
-      ['{{ANREDE}}',             buildAnrede(doc.contact)],
+      ['{{SCHLUSSSATZ}}',        buildSchlusssatz(doc, firma)],
       ['{{GRUSSFORMEL}}',        buildGrussformel(doc.contact)],
       ['{{UNTERSCHRIFT}}',       para(run(unterschrift))],
       ['{{UNTERSCHRIFT_TITEL}}', para(run(firma.name))],
+      // Rückwärtskompatibilität – falls noch ein altes Template mit {{ZAHLUNGSHINWEIS}} existiert
+      ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
     ])
 
     // ── 4. Template befüllen ──

@@ -11,6 +11,8 @@ export type DocumentType = {
   default_folder: string | null
   is_active: boolean
   sort_order: number
+  einleitungssatz: string | null
+  schlusssatz: string | null
 }
 
 export type Document = {
