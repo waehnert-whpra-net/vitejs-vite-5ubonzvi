@@ -774,7 +774,8 @@ export default function GroupUsageForm() {
                   .filter((x): x is NonNullable<typeof x> => x !== null)
                 navigate('/documents/new', {
                   state: {
-                    usage_id: id,
+                    // group_usage_id kann nicht als usage_id gesetzt werden
+                    // (FK verweist auf property_usages, nicht group_usages)
                     contact_id: form.contact_id || undefined,
                     service_from: form.date_from || undefined,
                     service_to: form.date_to || undefined,
