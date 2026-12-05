@@ -249,7 +249,7 @@ export default function UsageList() {
                           {groupUsages.map(u => u.unit && (
                             <a
                               key={u.id}
-                              href={`/properties/units/${u.unit.id}`}
+                              href={`/properties/units/${u.unit.id}/edit`}
                               target="_blank"
                               rel="noreferrer"
                               className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono hover:bg-blue-100 cursor-pointer"
@@ -323,7 +323,7 @@ export default function UsageList() {
                         <span className="font-semibold text-gray-900">{getContactName(usage)}</span>
                         {usage.unit && (
                           <a
-                            href={`/properties/units/${usage.unit.id}`}
+                            href={`/properties/units/${usage.unit.id}/edit`}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono hover:bg-blue-100 cursor-pointer"
