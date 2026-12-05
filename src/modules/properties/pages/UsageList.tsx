@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { usePropertyUsages, useDeletePropertyUsage } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsages, useGroupUsages, useDeletePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,6 +16,7 @@ export default function UsageList() {
   useEffect(() => { sessionStorage.setItem('usageList_filter', filter) }, [filter])
   useEffect(() => { sessionStorage.setItem('usageList_hideUnlimited', String(hideUnlimited)) }, [hideUnlimited])
   const { data: usages, isLoading } = usePropertyUsages()
+  const { data: groupUsagesData = [] } = useGroupUsages()
   const deleteUsage = useDeletePropertyUsage()
 
   const getUsageState = (usage: { date_from: string | null; date_to: string | null }): 'current' | 'future' | 'past' => {
@@ -72,6 +73,9 @@ export default function UsageList() {
   }
   type DisplayRow = RegularRow | GroupRow
 
+  // Gruppen-Index für schnellen Lookup
+  const groupById = new Map(groupUsagesData.map(g => [g.id, g]))
+
   const displayRows: DisplayRow[] = []
   const seenGroups = new Set<string>()
   for (const usage of filtered) {
@@ -79,12 +83,14 @@ export default function UsageList() {
     if (gu) {
       if (!seenGroups.has(gu.id)) {
         seenGroups.add(gu.id)
-        const groupUsages = filtered.filter(u => (u as any).group_usage?.id === gu.id)
-        const totals = groupUsages.reduce(
+        // Vollständige Gruppe aus useGroupUsages – enthält ALLE Einheiten und Counts
+        const fullGroup = groupById.get(gu.id)
+        const allUsages = fullGroup?.usages ?? [usage]
+        const totals = allUsages.reduce(
           (acc, u) => ({
-            adults: acc.adults + u.adults_count,
-            children: acc.children + u.children_count,
-            extraBeds: acc.extraBeds + u.extra_beds_count,
+            adults: acc.adults + (u.adults_count ?? 0),
+            children: acc.children + (u.children_count ?? 0),
+            extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
           }),
           { adults: 0, children: 0, extraBeds: 0 }
         )
@@ -96,7 +102,7 @@ export default function UsageList() {
           contact: usage.contact,
           date_from: usage.date_from,
           date_to: usage.date_to,
-          usages: groupUsages,
+          usages: allUsages as any,
           totals,
           firstUsage: usage,
         })
