@@ -74,6 +74,7 @@ export default function DocumentForm() {
     service_to?: string
     subject_line2?: string
     usage_id?: string
+    group_usage_id?: string
     document_type_id?: string
     initial_items?: InitialItem[]
   } | null
@@ -116,6 +117,7 @@ export default function DocumentForm() {
   const [contactId, setContactId] = useState(prefill?.contact_id ?? '')
   const [contactSearch, setContactSearch] = useState('')
   const [usageId, setUsageId] = useState(prefill?.usage_id ?? '')
+  const groupUsageId = prefill?.group_usage_id ?? ''
   const [usageSearch, setUsageSearch] = useState('')
   const [usageDropdownOpen, setUsageDropdownOpen] = useState(false)
   const [subjectLine2, setSubjectLine2] = useState(prefill?.subject_line2 ?? '')
@@ -290,6 +292,7 @@ export default function DocumentForm() {
           prefix: selectedType?.prefix ?? 'X',
           contact_id: contactId || null,
           usage_id: usageId || null,
+          group_usage_id: groupUsageId || null,
           subject_line2: subjectLine2 || null,
           service_from: serviceFrom || null,
           service_to: serviceTo || null,

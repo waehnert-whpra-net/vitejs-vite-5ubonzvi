@@ -13,8 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   ArrowLeft, Save, CalendarDays, Building2,
-  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search,
+  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText,
 } from 'lucide-react'
+import { useDocumentsByGroupUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 import DateRangePicker from '@/components/DateRangePicker'
@@ -34,6 +35,7 @@ export default function GroupUsageForm() {
 
   const { data: existing } = useGroupUsage(id ?? '')
   const { data: allUnits = [] } = usePropertyUnits()
+  const { data: linkedDocs = [] } = useDocumentsByGroupUsage(id ?? '')
   const { data: contactResult } = useContacts('', 0, 200)
   const contacts = contactResult?.data ?? []
   const saveGroup = useSaveGroupUsage()
@@ -515,6 +517,84 @@ export default function GroupUsageForm() {
                   </div>
                 </div>
               )}
+
+              {/* Beleg erstellen */}
+              {id && (
+                <div className="pt-2 border-t">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 w-full justify-center"
+                    onClick={() => {
+                      const dateFrom = form.date_from ? new Date(form.date_from) : null
+                      const dateTo = form.date_to ? new Date(form.date_to) : null
+                      const nights = dateFrom && dateTo
+                        ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
+                        : 1
+                      const initialItems = (existing?.usages ?? [])
+                        .map(u => {
+                          const unit = u.unit as any
+                          if (!unit?.article_id) return null
+                          const persons_data = unitPersons.get(u.unit_id ?? '')
+                          const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0)
+                          const quantity = persons > 0 ? nights * persons : nights
+                          return {
+                            article_id: unit.article_id as string,
+                            unit_name: unit.name ?? undefined,
+                            unit_short_code: unit.short_code ?? undefined,
+                            unit_area_name: unit.area?.name ?? undefined,
+                            unit_location: unit.location ?? undefined,
+                            quantity,
+                          }
+                        })
+                        .filter((x): x is NonNullable<typeof x> => x !== null)
+                      navigate('/documents/new', {
+                        state: {
+                          group_usage_id: id,
+                          contact_id: form.contact_id || undefined,
+                          service_from: form.date_from || undefined,
+                          service_to: form.date_to || undefined,
+                          subject_line2: form.name || undefined,
+                          initial_items: initialItems,
+                        }
+                      })
+                    }}
+                  >
+                    <Receipt className="h-4 w-4" />
+                    Beleg erstellen
+                  </Button>
+                </div>
+              )}
+
+              {/* Verknüpfte Belege */}
+              {linkedDocs.length > 0 && (
+                <div className="pt-2 border-t">
+                  <p className="text-xs font-medium text-gray-500 mb-2">Verknüpfte Belege</p>
+                  <ul className="space-y-1">
+                    {linkedDocs.map(doc => (
+                      <li key={doc.id}>
+                        <a
+                          href={`/documents/${doc.id}/edit`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 text-sm text-blue-700 hover:underline hover:text-blue-900 group"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-blue-400 group-hover:text-blue-600" />
+                          <span>
+                            {doc.document_type?.name ?? 'Beleg'}
+                            {' '}
+                            <span className="font-mono">{doc.document_number}</span>
+                            {' '}
+                            <span className="text-gray-500">
+                              vom {new Date(doc.date).toLocaleDateString('de-DE')}
+                            </span>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -745,50 +825,6 @@ export default function GroupUsageForm() {
 
         {/* Rechts: Abbrechen + Speichern */}
         <div className="flex items-center gap-3">
-          {id && (
-            <Button
-              variant="outline"
-              className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
-              onClick={() => {
-                const dateFrom = form.date_from ? new Date(form.date_from) : null
-                const dateTo = form.date_to ? new Date(form.date_to) : null
-                const nights = dateFrom && dateTo
-                  ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
-                  : 1
-                const initialItems = (existing?.usages ?? [])
-                  .map(u => {
-                    const unit = u.unit as any
-                    if (!unit?.article_id) return null
-                    const persons_data = unitPersons.get(u.unit_id ?? '')
-                    const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0)
-                    const quantity = persons > 0 ? nights * persons : nights
-                    return {
-                      article_id: unit.article_id as string,
-                      unit_name: unit.name ?? undefined,
-                      unit_short_code: unit.short_code ?? undefined,
-                      unit_area_name: unit.area?.name ?? undefined,
-                      unit_location: unit.location ?? undefined,
-                      quantity,
-                    }
-                  })
-                  .filter((x): x is NonNullable<typeof x> => x !== null)
-                navigate('/documents/new', {
-                  state: {
-                    // group_usage_id kann nicht als usage_id gesetzt werden
-                    // (FK verweist auf property_usages, nicht group_usages)
-                    contact_id: form.contact_id || undefined,
-                    service_from: form.date_from || undefined,
-                    service_to: form.date_to || undefined,
-                    subject_line2: form.name || undefined,
-                    initial_items: initialItems,
-                  }
-                })
-              }}
-            >
-              <Receipt className="h-4 w-4" />
-              Beleg erstellen
-            </Button>
-          )}
           {isReadOnly && (
             <span className="text-sm text-amber-600 flex items-center gap-1.5">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>

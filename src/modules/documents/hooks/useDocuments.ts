@@ -22,6 +22,7 @@ export type Document = {
   date: string
   contact_id: string | null
   usage_id: string | null
+  group_usage_id: string | null
   subject_line2: string | null
   service_from: string | null
   service_to: string | null
@@ -166,6 +167,28 @@ export function useDocument(id: string) {
       return { ...(data as unknown as Document), items: items as DocumentItem[] }
     },
     enabled: !!id,
+  })
+}
+
+export function useDocumentsByGroupUsage(groupUsageId: string) {
+  return useQuery({
+    queryKey: ['documents_by_group_usage', groupUsageId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('documents')
+        .select('id, document_number, date, document_type:document_types(name, prefix)')
+        .eq('group_usage_id', groupUsageId)
+        .neq('is_active', false)
+        .order('date', { ascending: false })
+      if (error) throw error
+      return data as unknown as Array<{
+        id: string
+        document_number: string
+        date: string
+        document_type: { name: string; prefix: string } | null
+      }>
+    },
+    enabled: !!groupUsageId,
   })
 }
 
