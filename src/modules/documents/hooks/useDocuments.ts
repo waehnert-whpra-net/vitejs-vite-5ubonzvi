@@ -169,6 +169,28 @@ export function useDocument(id: string) {
   })
 }
 
+export function useDocumentsByUsage(usageId: string) {
+  return useQuery({
+    queryKey: ['documents_by_usage', usageId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('documents')
+        .select('id, document_number, date, document_type:document_types(name, prefix)')
+        .eq('usage_id', usageId)
+        .eq('is_active', true)
+        .order('date', { ascending: false })
+      if (error) throw error
+      return data as unknown as Array<{
+        id: string
+        document_number: string
+        date: string
+        document_type: { name: string; prefix: string } | null
+      }>
+    },
+    enabled: !!usageId,
+  })
+}
+
 /** Erstellt einen neuen Beleg mit automatisch generierter Belegnummer */
 export function useCreateDocument() {
   const qc = useQueryClient()
