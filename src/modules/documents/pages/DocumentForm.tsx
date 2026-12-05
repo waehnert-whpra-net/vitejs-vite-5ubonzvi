@@ -206,6 +206,14 @@ export default function DocumentForm() {
     if (!docTypeId && docTypes.length > 0) setDocTypeId(docTypes[0].id)
   }, [docTypes])
 
+  // Switch-Default je Belegtyp (nur neue Dokumente; bestehende laden gespeicherten Wert)
+  useEffect(() => {
+    if (isEdit) return
+    const type = docTypes.find(t => t.id === docTypeId)
+    if (!type) return
+    setKlauselnActive(type.name.toLowerCase().includes('angebot'))
+  }, [docTypeId, docTypes])
+
   const selectedType = docTypes.find(t => t.id === docTypeId)
 
   // ─── Nutzungs-Verknüpfung ───────────────────────────────────────────────────
@@ -670,126 +678,140 @@ export default function DocumentForm() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 p-3">
-              {/* Header */}
-              <div className="grid gap-1 text-xs font-semibold text-gray-400 uppercase tracking-wide px-2"
-                style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem 2rem' }}>
-                <span className="text-center">Nr.</span>
-                <span>Bezeichnung</span>
-                <span className="text-right">Menge</span>
-                <span className="text-right">Brutto-EP</span>
-                <span className="text-right">MwSt.</span>
-                <span />
-                <span />
-              </div>
-
               {items.map((item, idx) => (
                 <div key={item.key} className="relative">
-                  <div
-                    className={`grid gap-1 items-start px-2 py-2 rounded-md ${isFinalized ? 'bg-gray-50' : 'bg-white border border-gray-100 hover:border-blue-100'}`}
-                    style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem 2rem' }}
-                  >
-                    <span className="text-sm text-gray-400 pt-2 text-center">{idx + 1}</span>
+                  <div className={`rounded-md px-2 py-2 space-y-1.5 ${isFinalized ? 'bg-gray-50' : 'bg-white border border-gray-100 hover:border-blue-100'}`}>
 
-                    <div className="space-y-1">
-                      <Input
-                        value={item.description}
-                        disabled={isFinalized}
-                        onChange={e => setItem(item.key, 'description', e.target.value)}
-                        placeholder="Bezeichnung"
-                        className="text-sm"
-                      />
-                      {!isFinalized && (
-                        <button
-                          type="button"
-                          onClick={() => { setShowArticlePicker(item.key); setArticleSearch('') }}
-                          className="text-xs text-blue-500 hover:text-blue-700 flex items-center gap-1"
-                        >
-                          <Package className="h-3 w-3" /> Artikel wählen
-                        </button>
-                      )}
-                      {/* Artikel-Picker Dropdown */}
-                      {showArticlePicker === item.key && (
-                        <div className="absolute left-10 z-20 mt-1 w-80 bg-white border rounded-md shadow-lg">
-                          <div className="p-2 border-b">
+                    {/* Zeile 1: Nr. + Bezeichnung (auto-resize Textarea) */}
+                    <div className="flex gap-2 items-start">
+                      <span className="text-sm text-gray-400 pt-2 text-center w-8 shrink-0">{idx + 1}</span>
+                      <div className="flex-1 space-y-1">
+                        <textarea
+                          value={item.description}
+                          disabled={isFinalized}
+                          rows={1}
+                          placeholder="Bezeichnung"
+                          className="text-sm w-full border border-input rounded-md px-3 py-2 resize-none overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-background disabled:opacity-60 disabled:cursor-not-allowed"
+                          onChange={e => {
+                            setItem(item.key, 'description', e.target.value)
+                            const el = e.target
+                            el.style.height = 'auto'
+                            el.style.height = el.scrollHeight + 'px'
+                          }}
+                          onFocus={e => {
+                            const el = e.target
+                            el.style.height = 'auto'
+                            el.style.height = el.scrollHeight + 'px'
+                          }}
+                        />
+                        {!isFinalized && (
+                          <button
+                            type="button"
+                            onClick={() => { setShowArticlePicker(item.key); setArticleSearch('') }}
+                            className="text-xs text-blue-500 hover:text-blue-700 flex items-center gap-1"
+                          >
+                            <Package className="h-3 w-3" /> Artikel wählen
+                          </button>
+                        )}
+                        {/* Artikel-Picker Dropdown */}
+                        {showArticlePicker === item.key && (
+                          <div className="absolute left-10 z-20 mt-1 w-80 bg-white border rounded-md shadow-lg">
+                            <div className="p-2 border-b">
+                              <Input
+                                autoFocus
+                                placeholder="Artikel suchen…"
+                                value={articleSearch}
+                                onChange={e => setArticleSearch(e.target.value)}
+                                className="text-sm h-8"
+                              />
+                            </div>
+                            <div className="max-h-48 overflow-y-auto">
+                              {articles
+                                .filter(a => a.name.toLowerCase().includes(articleSearch.toLowerCase()))
+                                .map(a => (
+                                  <button
+                                    key={a.id}
+                                    type="button"
+                                    onClick={() => applyArticle(item.key, a.id)}
+                                    className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm border-b last:border-0"
+                                  >
+                                    <span className="font-medium">{a.name}</span>
+                                    {a.gross_price != null && (
+                                      <span className="ml-2 text-gray-400 text-xs">{a.gross_price.toFixed(2)} € brutto</span>
+                                    )}
+                                  </button>
+                                ))}
+                            </div>
+                            <div className="p-2 border-t">
+                              <Button size="sm" variant="ghost" className="w-full text-xs h-7"
+                                onClick={() => setShowArticlePicker(null)}>
+                                Schließen
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Zeile 2: Menge · EP · MwSt · Aktionen (eingerückt wie Bezeichnung) */}
+                    <div className="flex gap-2 items-end pl-10">
+                      <div className="flex gap-2 items-end flex-1">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs text-gray-400 leading-none">Menge</span>
+                          <Input
+                            value={item.quantity}
+                            disabled={isFinalized}
+                            onChange={e => setItem(item.key, 'quantity', e.target.value)}
+                            type="number" min="0.001" step="0.001"
+                            className="text-right text-sm w-20"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs text-gray-400 leading-none">Brutto-EP</span>
+                          <Input
+                            value={item.gross_unit_price}
+                            disabled={isFinalized}
+                            onChange={e => setItem(item.key, 'gross_unit_price', e.target.value)}
+                            type="number" min="0" step="0.01"
+                            className="text-right text-sm w-28"
+                            placeholder="0,00"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs text-gray-400 leading-none">MwSt.</span>
+                          <div className="relative">
                             <Input
-                              autoFocus
-                              placeholder="Artikel suchen…"
-                              value={articleSearch}
-                              onChange={e => setArticleSearch(e.target.value)}
-                              className="text-sm h-8"
+                              value={item.vat_rate}
+                              disabled={isFinalized}
+                              onChange={e => setItem(item.key, 'vat_rate', e.target.value)}
+                              type="number" min="0" max="100" step="0.01"
+                              className="text-right text-sm pr-6 w-20"
                             />
-                          </div>
-                          <div className="max-h-48 overflow-y-auto">
-                            {articles
-                              .filter(a => a.name.toLowerCase().includes(articleSearch.toLowerCase()))
-                              .map(a => (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  onClick={() => applyArticle(item.key, a.id)}
-                                  className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm border-b last:border-0"
-                                >
-                                  <span className="font-medium">{a.name}</span>
-                                  {a.gross_price != null && (
-                                    <span className="ml-2 text-gray-400 text-xs">{a.gross_price.toFixed(2)} € brutto</span>
-                                  )}
-                                </button>
-                              ))}
-                          </div>
-                          <div className="p-2 border-t">
-                            <Button size="sm" variant="ghost" className="w-full text-xs h-7"
-                              onClick={() => { setShowArticlePicker(null) }}>
-                              Schließen
-                            </Button>
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
                           </div>
                         </div>
-                      )}
+                        {item.gross_unit_price && (
+                          <span className="text-xs text-gray-400 pb-2">
+                            = {fmtEur((parseFloat(item.quantity) || 1) * (parseFloat(item.gross_unit_price) || 0))}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex gap-1 items-center pb-0.5">
+                        <button type="button" onClick={() => duplicateItem(item.key)}
+                          title="Position duplizieren"
+                          className="text-gray-300 hover:text-blue-500">
+                          <Copy className="h-4 w-4" />
+                        </button>
+                        {!isFinalized && (
+                          <button type="button" onClick={() => removeItem(item.key)}
+                            className="text-red-300 hover:text-red-500">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <Input
-                      value={item.quantity}
-                      disabled={isFinalized}
-                      onChange={e => setItem(item.key, 'quantity', e.target.value)}
-                      type="number" min="0.001" step="0.001"
-                      className="text-right text-sm"
-                    />
-                    <Input
-                      value={item.gross_unit_price}
-                      disabled={isFinalized}
-                      onChange={e => setItem(item.key, 'gross_unit_price', e.target.value)}
-                      type="number" min="0" step="0.01"
-                      className="text-right text-sm"
-                      placeholder="0,00"
-                    />
-                    <div className="relative">
-                      <Input
-                        value={item.vat_rate}
-                        disabled={isFinalized}
-                        onChange={e => setItem(item.key, 'vat_rate', e.target.value)}
-                        type="number" min="0" max="100" step="0.01"
-                        className="text-right text-sm pr-6"
-                      />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
-                    </div>
-                    <button type="button" onClick={() => duplicateItem(item.key)}
-                      title="Position duplizieren"
-                      className="text-gray-300 hover:text-blue-500 pt-2 flex justify-center">
-                      <Copy className="h-4 w-4" />
-                    </button>
-                    {!isFinalized && (
-                      <button type="button" onClick={() => removeItem(item.key)}
-                        className="text-red-300 hover:text-red-500 pt-2 flex justify-center">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
                   </div>
-
-                  {/* Zeilensumme */}
-                  {item.gross_unit_price && (
-                    <div className="text-right text-xs text-gray-400 pr-10 pb-1">
-                      = {fmtEur((parseFloat(item.quantity) || 1) * (parseFloat(item.gross_unit_price) || 0))} brutto
-                    </div>
-                  )}
                 </div>
               ))}
 
@@ -821,7 +843,14 @@ export default function DocumentForm() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base flex items-center gap-2">
                   <ScrollText className="h-4 w-4 text-indigo-500" />
-                  Klauseln
+                  <a
+                    href="/documents/klauseln"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-indigo-600 hover:underline"
+                  >
+                    Klauseln
+                  </a>
                 </CardTitle>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{klauselnActive ? 'ON' : 'OFF'}</span>
