@@ -118,6 +118,18 @@ export function useRemoveDocumentKlausel() {
   })
 }
 
+// ─── Utility: Klausel-IDs für mehrere Artikel auf einmal laden (kein Hook) ───
+
+export async function fetchKlauselIdsForArticles(articleIds: string[]): Promise<string[]> {
+  if (articleIds.length === 0) return []
+  const { data, error } = await supabase
+    .from('article_klauseln')
+    .select('klausel_id')
+    .in('article_id', articleIds)
+  if (error) throw error
+  return [...new Set((data ?? []).map((r: any) => r.klausel_id as string))]
+}
+
 // ─── Article ↔ Klauseln Many-to-Many ─────────────────────────────────────────
 
 export function useArticleKlauseln(articleId: string | undefined) {

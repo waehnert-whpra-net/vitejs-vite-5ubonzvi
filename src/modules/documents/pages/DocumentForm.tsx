@@ -11,6 +11,7 @@ import {
   useDocumentKlauseln,
   useAddDocumentKlausel,
   useRemoveDocumentKlausel,
+  fetchKlauselIdsForArticles,
 } from '@/modules/documents/hooks/useKlauseln'
 import { useContacts } from '@/hooks/useContacts'
 import { useIsSuperAdmin } from '@/hooks/usePermissions'
@@ -198,7 +199,14 @@ export default function DocumentForm() {
         })
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
-    if (initialItems.length > 0) setItems(initialItems)
+    if (initialItems.length > 0) {
+      setItems(initialItems)
+      // Klauseln der vorgewählten Artikel automatisch aktivieren
+      const articleIds = initialItems.map(it => it.article_id).filter(Boolean) as string[]
+      fetchKlauselIdsForArticles(articleIds).then(ids => {
+        if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
+      }).catch(() => {/* silent – Klauseln sind optional */})
+    }
   }, [articles])
 
   // Ersten Dokumenttyp vorwählen
@@ -286,6 +294,10 @@ export default function DocumentForm() {
     } : it))
     setShowArticlePicker(null)
     setArticleSearch('')
+    // Klauseln des gewählten Artikels automatisch aktivieren
+    fetchKlauselIdsForArticles([a.id]).then(ids => {
+      if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
+    }).catch(() => {/* silent */})
   }
 
   const handleDelete = async () => {
