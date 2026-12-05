@@ -210,28 +210,29 @@ export default function UsageList() {
                       {getStatusBadge(usage)}
                     </div>
 
-                    <div className="flex items-center gap-4 mt-1 text-xs text-gray-400">
-                      <span className="flex items-center gap-1">
+                    <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
+                      <span className="flex items-center gap-1 shrink-0">
                         <CalendarDays className="h-3 w-3" />
                         {formatDate(usage.date_from)} – {usage.is_unlimited ? '∞' : formatDate(usage.date_to)}
                       </span>
                       {(usage.adults_count > 0 || usage.children_count > 0) && (
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1 shrink-0">
                           <Users className="h-3 w-3" />
                           {usage.adults_count} Erw.
                           {usage.children_count > 0 && `, ${usage.children_count} Kinder`}
                         </span>
                       )}
                       {usage.rent_actual != null && (
-                        <span className="font-medium text-green-600">
+                        <span className="font-medium text-green-600 shrink-0">
                           {formatCurrency(usage.rent_actual)} / {usage.rental_period ?? 'Periode'}
                         </span>
                       )}
+                      {usage.notes && (
+                        <span className="truncate text-gray-400 italic" title={usage.notes}>
+                          · {usage.notes}
+                        </span>
+                      )}
                     </div>
-
-                    {usage.notes && (
-                      <p className="text-xs text-gray-400 mt-1 truncate">{usage.notes}</p>
-                    )}
                   </div>
 
                   {/* Aktionen */}
