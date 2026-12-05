@@ -65,6 +65,7 @@ export default function DocumentForm() {
     unit_short_code?: string
     unit_area_name?: string
     unit_location?: string
+    quantity?: number
   }
   const prefill = location.state as {
     contact_id?: string
@@ -158,13 +159,13 @@ export default function DocumentForm() {
     if (!initItems?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
     hasAppliedInitialArticles.current = true
     const initialItems = initItems
-      .map(({ article_id, ...unitCtx }) => {
+      .map(({ article_id, quantity: itemQty, ...unitCtx }) => {
         const a = articles.find(x => x.id === article_id)
         if (!a) return null
         const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
         return newItem({
           description: substitutePlaceholders(a.name, unitCtx),
-          quantity: a.quantity.toString(),
+          quantity: (itemQty ?? a.quantity).toString(),
           gross_unit_price: gross.toFixed(2),
           vat_rate: a.vat_rate.toString(),
           article_id: a.id,

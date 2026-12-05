@@ -348,7 +348,7 @@ export function useGroupUsage(id: string) {
           contact:contacts(id, first_name, last_name, company_name, is_company),
           usages:property_usages(
             *,
-            unit:property_units(id, name, short_code, max_persons, color)
+            unit:property_units(id, name, short_code, location, max_persons, color, article_id, area:property_areas(id, name))
           )
         `)
         .eq('id', id)

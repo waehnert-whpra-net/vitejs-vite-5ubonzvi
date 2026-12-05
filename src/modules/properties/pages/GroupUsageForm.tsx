@@ -750,17 +750,25 @@ export default function GroupUsageForm() {
               variant="outline"
               className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
               onClick={() => {
-                const selectedUnitIds = Array.from(unitPersons.keys())
-                const initialItems = selectedUnitIds
-                  .map(uid => {
-                    const unit = allUnits.find(u => u.id === uid)
+                const dateFrom = form.date_from ? new Date(form.date_from) : null
+                const dateTo = form.date_to ? new Date(form.date_to) : null
+                const nights = dateFrom && dateTo
+                  ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
+                  : 1
+                const initialItems = (existing?.usages ?? [])
+                  .map(u => {
+                    const unit = u.unit as any
                     if (!unit?.article_id) return null
+                    const persons_data = unitPersons.get(u.unit_id ?? '')
+                    const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0)
+                    const quantity = persons > 0 ? nights * persons : nights
                     return {
-                      article_id: unit.article_id,
+                      article_id: unit.article_id as string,
                       unit_name: unit.name ?? undefined,
                       unit_short_code: unit.short_code ?? undefined,
-                      unit_area_name: (unit as any).area?.name ?? undefined,
+                      unit_area_name: unit.area?.name ?? undefined,
                       unit_location: unit.location ?? undefined,
+                      quantity,
                     }
                   })
                   .filter((x): x is NonNullable<typeof x> => x !== null)
