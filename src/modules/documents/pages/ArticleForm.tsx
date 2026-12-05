@@ -1,11 +1,17 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useArticle, useSaveArticle, netToGross, grossToNet } from '@/modules/documents/hooks/useDocuments'
+import {
+  useKlauseln,
+  useArticleKlauseln,
+  useAddArticleKlausel,
+  useRemoveArticleKlausel,
+} from '@/modules/documents/hooks/useKlauseln'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ArrowLeft, Save } from 'lucide-react'
+import { ArrowLeft, Save, X, ScrollText, Plus } from 'lucide-react'
 
 const VAT_RATES = [0, 7, 19]
 
@@ -16,6 +22,12 @@ export default function ArticleForm() {
   const { data: existing } = useArticle(id ?? '')
   const saveArticle = useSaveArticle()
 
+  // Klauseln
+  const { data: allKlauseln = [] } = useKlauseln()
+  const { data: linkedKlauseln = [] } = useArticleKlauseln(id)
+  const addKlausel = useAddArticleKlausel()
+  const removeKlausel = useRemoveArticleKlausel()
+
   const empty = {
     name: '',
     description: '',
@@ -24,13 +36,11 @@ export default function ArticleForm() {
     net_price: '',
     gross_price: '',
     vat_rate: '19',
-    klausel: '',
   }
 
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Welches Preisfeld zuletzt bearbeitet wurde
   const [priceMode, setPriceMode] = useState<'net' | 'gross'>('gross')
 
   useEffect(() => {
@@ -43,40 +53,30 @@ export default function ArticleForm() {
       net_price: existing.net_price != null ? existing.net_price.toString() : '',
       gross_price: existing.gross_price != null ? existing.gross_price.toString() : '',
       vat_rate: existing.vat_rate.toString(),
-      klausel: existing.klausel ?? '',
     })
     setPriceMode(existing.net_price != null && existing.gross_price == null ? 'net' : 'gross')
   }, [existing])
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
-  // Wenn Netto geändert → Brutto automatisch berechnen
   const handleNetChange = (v: string) => {
     setPriceMode('net')
     set('net_price', v)
     const net = parseFloat(v)
     const vat = parseFloat(form.vat_rate)
-    if (!isNaN(net) && !isNaN(vat)) {
-      set('gross_price', netToGross(net, vat).toFixed(2))
-    } else {
-      set('gross_price', '')
-    }
+    if (!isNaN(net) && !isNaN(vat)) set('gross_price', netToGross(net, vat).toFixed(2))
+    else set('gross_price', '')
   }
 
-  // Wenn Brutto geändert → Netto automatisch berechnen
   const handleGrossChange = (v: string) => {
     setPriceMode('gross')
     set('gross_price', v)
     const gross = parseFloat(v)
     const vat = parseFloat(form.vat_rate)
-    if (!isNaN(gross) && !isNaN(vat)) {
-      set('net_price', grossToNet(gross, vat).toFixed(2))
-    } else {
-      set('net_price', '')
-    }
+    if (!isNaN(gross) && !isNaN(vat)) set('net_price', grossToNet(gross, vat).toFixed(2))
+    else set('net_price', '')
   }
 
-  // Bei MwSt-Änderung das zuletzt aktive Feld neu berechnen
   const handleVatChange = (v: string) => {
     set('vat_rate', v)
     const vat = parseFloat(v)
@@ -103,7 +103,6 @@ export default function ArticleForm() {
         net_price: form.net_price ? parseFloat(form.net_price) : null,
         gross_price: form.gross_price ? parseFloat(form.gross_price) : null,
         vat_rate: parseFloat(form.vat_rate) || 19,
-        klausel: form.klausel.trim() || null,
       })
       navigate('/documents/articles')
     } catch (err: any) {
@@ -112,6 +111,9 @@ export default function ArticleForm() {
       setSaving(false)
     }
   }
+
+  const linkedIds = new Set(linkedKlauseln.map(k => k.id))
+  const availableKlauseln = allKlauseln.filter(k => !linkedIds.has(k.id))
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
@@ -144,15 +146,6 @@ export default function ArticleForm() {
                 value={form.description}
                 onChange={e => set('description', e.target.value)}
                 placeholder="Zusätzliche Beschreibung für den Beleg"
-              />
-            </div>
-            <div>
-              <Label>Klausel (optional)</Label>
-              <textarea
-                className="mt-1 w-full min-h-16 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={form.klausel}
-                onChange={e => set('klausel', e.target.value)}
-                placeholder="Zahlungsbedingungen, Stornobedingungen …"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -197,10 +190,7 @@ export default function ArticleForm() {
                 ))}
                 <Input
                   className="w-24"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
+                  type="number" min="0" max="100" step="0.01"
                   value={form.vat_rate}
                   onChange={e => handleVatChange(e.target.value)}
                   placeholder="Satz"
@@ -215,9 +205,7 @@ export default function ArticleForm() {
                 </Label>
                 <Input
                   className={`mt-1 ${priceMode === 'net' ? 'ring-2 ring-blue-300' : ''}`}
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="number" min="0" step="0.01"
                   value={form.net_price}
                   onChange={e => handleNetChange(e.target.value)}
                   placeholder="z.B. 56,07"
@@ -229,9 +217,7 @@ export default function ArticleForm() {
                 </Label>
                 <Input
                   className={`mt-1 ${priceMode === 'gross' ? 'ring-2 ring-blue-300' : ''}`}
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="number" min="0" step="0.01"
                   value={form.gross_price}
                   onChange={e => handleGrossChange(e.target.value)}
                   placeholder="z.B. 60,00"
@@ -243,6 +229,80 @@ export default function ArticleForm() {
             </p>
           </CardContent>
         </Card>
+
+        {/* Klauseln – nur bei bestehendem Artikel */}
+        {isEdit && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <ScrollText className="h-4 w-4 text-gray-500" />
+                <CardTitle className="text-base">Klauseln</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {/* Verknüpfte Klauseln als Badges */}
+              {linkedKlauseln.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {linkedKlauseln.map(k => (
+                    <span
+                      key={k.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-sm font-medium"
+                      title={k.inhalt}
+                    >
+                      {k.bezeichnung}
+                      <button
+                        type="button"
+                        onClick={() => removeKlausel.mutate({ articleId: id!, klauselId: k.id })}
+                        className="ml-0.5 rounded-full hover:bg-blue-200 p-0.5 transition-colors"
+                        aria-label={`${k.bezeichnung} entfernen`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-400">Noch keine Klauseln verknüpft.</p>
+              )}
+
+              {/* Klausel hinzufügen */}
+              {availableKlauseln.length > 0 && (
+                <div>
+                  <Label className="text-xs text-gray-500">Klausel hinzufügen</Label>
+                  <div className="flex flex-wrap gap-2 mt-1.5">
+                    {availableKlauseln.map(k => (
+                      <button
+                        key={k.id}
+                        type="button"
+                        onClick={() => addKlausel.mutate({ articleId: id!, klauselId: k.id })}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-gray-300 text-gray-600 text-sm hover:bg-gray-50 hover:border-blue-400 hover:text-blue-700 transition-colors"
+                        title={k.inhalt}
+                      >
+                        <Plus className="h-3 w-3" />
+                        {k.bezeichnung}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {allKlauseln.length === 0 && (
+                <p className="text-xs text-gray-400">
+                  Noch keine Klauseln angelegt.{' '}
+                  <a href="/documents/klauseln/new" className="text-blue-600 hover:underline">
+                    Klausel erstellen →
+                  </a>
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {!isEdit && (
+          <p className="text-xs text-gray-400 px-1">
+            Klauseln können nach dem ersten Speichern verknüpft werden.
+          </p>
+        )}
 
         <div className="flex justify-end gap-3">
           <Button variant="outline" onClick={() => navigate('/documents/articles')}>Abbrechen</Button>
