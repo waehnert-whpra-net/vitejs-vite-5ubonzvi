@@ -8,8 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowLeft, Save, Upload, X, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
-import { Textarea } from '@/components/ui/textarea'
+import { ArrowLeft, Save, Upload, X, Trash2 } from 'lucide-react'
 import FolderPicker from '@/components/FolderPicker'
 import UnitEquipmentCard from '../components/UnitEquipmentCard'
 
@@ -37,9 +36,6 @@ export default function UnitForm() {
   const [error, setError] = useState<string | null>(null)
   const [floorPlanPreview, setFloorPlanPreview] = useState<string | null>(null)
   const [showFolderPicker, setShowFolderPicker] = useState(false)
-  const [konditionenExpanded, setKonditionenExpanded] = useState(false)
-  // Tracks whether Rechnungstext still has the auto-generated default (new units only)
-  const rechnungsTextIsAuto = useRef(!isEdit)
 
   const [form, setForm] = useState({
     nr: '',
@@ -78,8 +74,6 @@ export default function UnitForm() {
     floor_plan: '',
     notes: '',
     document_folder: '',
-    rechnungstext: '',
-    klauseln: '',
     article_id: '',
   })
 
@@ -137,22 +131,11 @@ export default function UnitForm() {
       floor_plan: existing.floor_plan ?? '',
       notes: existing.notes ?? '',
       document_folder: existing.document_folder ?? '',
-      rechnungstext: existing.rechnungstext ?? '',
-      klauseln: existing.klauseln ?? '',
       article_id: existing.article_id ?? '',
     })
     if (existing.floor_plan) setFloorPlanPreview(existing.floor_plan)
   }, [existing])
 
-  // Auto-fill Rechnungstext beim Anlegen einer neuen Einheit
-  useEffect(() => {
-    if (!isEdit && rechnungsTextIsAuto.current) {
-      setForm(prev => ({
-        ...prev,
-        rechnungstext: `Übernachtung Einheit ${prev.name}`.trimEnd(),
-      }))
-    }
-  }, [form.name, isEdit])
 
   const set = (field: string, value: string | boolean) =>
     setForm(prev => ({ ...prev, [field]: value }))
@@ -234,8 +217,6 @@ export default function UnitForm() {
         floor_plan: form.floor_plan || null,
         notes: form.notes || null,
         document_folder: form.document_folder || null,
-        rechnungstext: form.rechnungstext.trim() || null,
-        klauseln: form.klauseln.trim() || null,
         article_id: form.article_id || null,
       })
       navigate('/properties/units')
@@ -505,45 +486,6 @@ export default function UnitForm() {
                 </div>
               </div>
             )}
-
-            {/* Rechnungstext */}
-            <div>
-              <Label>Rechnungstext</Label>
-              <Input
-                className="mt-1"
-                placeholder="z.B. Übernachtung Einheit Seeblick"
-                value={form.rechnungstext}
-                readOnly={isReadOnly}
-                onChange={e => {
-                  rechnungsTextIsAuto.current = false
-                  set('rechnungstext', e.target.value)
-                }}
-              />
-            </div>
-
-            {/* Klauseln */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <Label>Klauseln</Label>
-                <button
-                  type="button"
-                  onClick={() => setKonditionenExpanded(v => !v)}
-                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {konditionenExpanded
-                    ? <><ChevronUp className="h-3.5 w-3.5" /> Einklappen</>
-                    : <><ChevronDown className="h-3.5 w-3.5" /> Erweitern</>}
-                </button>
-              </div>
-              <Textarea
-                rows={konditionenExpanded ? 8 : 1}
-                className="mt-0 transition-all duration-200"
-                placeholder="Zahlungsbedingungen, Stornobedingungen …"
-                value={form.klauseln}
-                readOnly={isReadOnly}
-                onChange={e => set('klauseln', e.target.value)}
-              />
-            </div>
 
             {/* Stammartikel */}
             <div>
