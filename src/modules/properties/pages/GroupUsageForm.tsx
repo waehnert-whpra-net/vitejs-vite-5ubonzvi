@@ -5,7 +5,7 @@ import {
   useDeleteGroupUsage, useAvailableUnits,
 } from '@/modules/properties/hooks/useProperties'
 import { useContacts } from '@/hooks/useContacts'
-import { useIsAdmin, useIsSuperAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -41,7 +41,8 @@ export default function GroupUsageForm() {
   const deleteGroup = useDeleteGroupUsage()
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
-  const isReadOnly = !isAdmin && !isSuperAdmin
+  const canWrite = useCanWrite()
+  const isReadOnly = !canWrite && !isSuperAdmin
 
   const { data: appSettings } = useAppSettings(['default_documents_folder'])
   const baseFolder = appSettings?.default_documents_folder ?? ''

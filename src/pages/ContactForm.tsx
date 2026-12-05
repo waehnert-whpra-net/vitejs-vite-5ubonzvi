@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useContact, useContactTypes, useSalutations, useContactSearch, useDeleteContact } from '@/hooks/useContacts'
-import { useIsAdmin, useIsSuperAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -105,7 +105,8 @@ export default function ContactForm() {
   const isEdit = !!id
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
-  const isReadOnly = !isAdmin && !isSuperAdmin
+  const canWrite = useCanWrite()
+  const isReadOnly = !canWrite && !isSuperAdmin
 
   // returnTo: Wenn aus UsageForm/GroupUsageForm aufgerufen → nach Speichern zurück
   const returnTo: string | undefined = location.state?.returnTo

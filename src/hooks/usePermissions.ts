@@ -21,6 +21,13 @@ export function useIsAdmin() {
   return permissions?.contacts?.can_delete === true
 }
 
+// Darf Stammdaten (Einheiten, Nutzungen, Kontakte) bearbeiten.
+// Admin (can_delete) UND Manager (can_write ohne can_delete) → true
+export function useCanWrite() {
+  const { data: permissions } = usePermissions()
+  return !!(permissions?.contacts?.can_write || permissions?.contacts?.can_delete)
+}
+
 export function useIsSuperAdmin() {
   return useQuery({
     queryKey: ['is_super_admin'],

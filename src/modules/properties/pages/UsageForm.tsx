@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts } from '@/hooks/useContacts'
-import { useIsAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -45,7 +45,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const { data: contactsResult } = useContacts('', 0, 1000)
   const saveUsage = useSavePropertyUsage()
   const isAdmin = useIsAdmin()
-  const isReadOnly = !isAdmin
+  const canWrite = useCanWrite()
+  const isReadOnly = !canWrite
 
   const units = unitsResult ?? []
   const allUsages = allUsagesResult ?? []

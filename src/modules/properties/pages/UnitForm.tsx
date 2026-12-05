@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePropertyUnit, usePropertyAreas, useSavePropertyUnit, useDeletePropertyUnit } from '@/modules/properties/hooks/useProperties'
-import { useIsAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -24,7 +24,8 @@ export default function UnitForm() {
   const saveUnit = useSavePropertyUnit()
   const deleteUnit = useDeletePropertyUnit()
   const isAdmin = useIsAdmin()
-  const isReadOnly = !isAdmin
+  const canWrite = useCanWrite()
+  const isReadOnly = !canWrite
   const floorPlanInputRef = useRef<HTMLInputElement>(null)
 
   const [saving, setSaving] = useState(false)

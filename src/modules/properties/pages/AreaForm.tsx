@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePropertyArea, useSavePropertyArea } from '@/modules/properties/hooks/useProperties'
-import { useIsAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +15,8 @@ export default function AreaForm() {
   const { data: existing } = usePropertyArea(id ?? '')
   const saveArea = useSavePropertyArea()
   const isAdmin = useIsAdmin()
-  const isReadOnly = !isAdmin
+  const canWrite = useCanWrite()
+  const isReadOnly = !canWrite
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
