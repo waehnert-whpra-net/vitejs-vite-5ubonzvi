@@ -50,6 +50,8 @@ export type PropertyUnit = {
   floor_plan: string | null
   notes: string | null
   document_folder: string | null
+  rechnungstext: string | null
+  konditionen: string | null
   is_active: boolean
   area?: PropertyArea
 }
