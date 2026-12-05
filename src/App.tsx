@@ -33,6 +33,8 @@ import DocumentList from '@/modules/documents/pages/DocumentList'
 import DocumentForm from '@/modules/documents/pages/DocumentForm'
 import ArticleList from '@/modules/documents/pages/ArticleList'
 import ArticleForm from '@/modules/documents/pages/ArticleForm'
+import KlauselnList from '@/modules/documents/pages/KlauselnList'
+import KlauselnForm from '@/modules/documents/pages/KlauselnForm'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -133,6 +135,9 @@ function AppRoutes() {
           <Route path="documents/articles" element={<ArticleList />} />
           <Route path="documents/articles/new" element={<ArticleForm />} />
           <Route path="documents/articles/:id/edit" element={<ArticleForm />} />
+          <Route path="documents/klauseln" element={<KlauselnList />} />
+          <Route path="documents/klauseln/new" element={<KlauselnForm />} />
+          <Route path="documents/klauseln/:id/edit" element={<KlauselnForm />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

@@ -67,6 +67,7 @@ export default function Dashboard() {
     { path: '/contacts',              label: 'Kontakte',        icon: Contact2  },
     { path: '/properties/areas',      label: 'Bereiche',        icon: MapPin    },
     { path: '/documents/articles',    label: 'Artikel',         icon: Package   },
+    { path: '/documents/klauseln',    label: 'Klauseln',        icon: FileText  },
     ...(isAdmin || isSuperAdmin
       ? [{ path: '/users',  label: 'Nutzer & Rechte', icon: UsersRound }]
       : []),

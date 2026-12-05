@@ -27,6 +27,8 @@ export type Document = {
   service_from: string | null
   service_to: string | null
   notes: string | null
+  klauseln_text: string | null
+  klauseln_active: boolean
   is_finalized: boolean
   pdf_path: string | null
   pdf_created_at: string | null
@@ -229,6 +231,8 @@ export function useCreateDocument() {
       service_from?: string | null
       service_to?: string | null
       notes?: string | null
+      klauseln_text?: string | null
+      klauseln_active?: boolean
     }) => {
       // Belegnummer: Prefix-yyyy-mm-dd + 3-stellige Tagesnummer
       const today = new Date().toISOString().slice(0, 10)  // yyyy-mm-dd
@@ -259,6 +263,8 @@ export function useCreateDocument() {
           service_from: params.service_from ?? null,
           service_to: params.service_to ?? null,
           notes: params.notes ?? null,
+          klauseln_text: params.klauseln_text ?? null,
+          klauseln_active: params.klauseln_active ?? false,
         })
         .select('id')
         .single()

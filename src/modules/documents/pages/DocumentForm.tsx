@@ -6,6 +6,7 @@ import {
   useDuplicateDocument, useDeleteDocument, calcVatSummary, grossToNet, netToGross,
   type DocumentItem,
 } from '@/modules/documents/hooks/useDocuments'
+import { useKlauseln } from '@/modules/documents/hooks/useKlauseln'
 import { useContacts } from '@/hooks/useContacts'
 import { useIsSuperAdmin } from '@/hooks/usePermissions'
 import { usePropertyUsage, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
@@ -20,9 +21,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import {
   ArrowLeft, Save, Plus, Trash2, Copy, FileText,
-  Search, Loader2, Lock, ChevronDown, ChevronUp, Package,
+  Search, Loader2, Lock, ChevronDown, ChevronUp, Package, ScrollText,
 } from 'lucide-react'
 
 type ItemDraft = {
@@ -96,6 +99,7 @@ export default function DocumentForm() {
   const { data: existing, isLoading } = useDocument(id ?? '')
   const { data: docTypes = [] } = useDocumentTypes()
   const { data: articles = [] } = useArticles()
+  const { data: klauseln = [] } = useKlauseln()
   const { data: contactResult } = useContacts('', 0, 500)
   const contacts = contactResult?.data ?? []
   const { data: appSettings } = useAppSettings([
@@ -124,6 +128,9 @@ export default function DocumentForm() {
   const [serviceFrom, setServiceFrom] = useState(prefill?.service_from ?? '')
   const [serviceTo, setServiceTo] = useState(prefill?.service_to ?? '')
   const [notes, setNotes] = useState('')
+  const [klauselnText, setKlauselnText] = useState('')
+  const [klauselnActive, setKlauselnActive] = useState(false)
+  const klauselnTextareaRef = useRef<HTMLTextAreaElement>(null)
   const [items, setItems] = useState<ItemDraft[]>([newItem()])
   const [showArticlePicker, setShowArticlePicker] = useState<string | null>(null)
   const [articleSearch, setArticleSearch] = useState('')
@@ -143,6 +150,8 @@ export default function DocumentForm() {
     setServiceFrom(existing.service_from ?? '')
     setServiceTo(existing.service_to ?? '')
     setNotes(existing.notes ?? '')
+    setKlauselnText(existing.klauseln_text ?? '')
+    setKlauselnActive(existing.klauseln_active ?? false)
     if (existing.items && existing.items.length > 0) {
       setItems(existing.items.map(it => ({
         key: it.id,
@@ -297,6 +306,8 @@ export default function DocumentForm() {
           service_from: serviceFrom || null,
           service_to: serviceTo || null,
           notes: notes || null,
+          klauseln_text: klauselnText || null,
+          klauseln_active: klauselnActive,
         })
       } else {
         await updateDoc.mutateAsync({
@@ -307,6 +318,8 @@ export default function DocumentForm() {
           service_from: serviceFrom || null,
           service_to: serviceTo || null,
           notes: notes || null,
+          klauseln_text: klauselnText || null,
+          klauseln_active: klauselnActive,
         })
       }
 
@@ -425,6 +438,10 @@ export default function DocumentForm() {
             // Zielverzeichnis: Nutzungs-Ordner hat Vorrang
             folderUrl:  (usageId && linkedUsage?.link_url) ? linkedUsage.link_url : null,
             folderPath: (usageId && linkedUsage?.link_url) ? null : typeFolder,
+            // {{KLAUSELN}}-Platzhalter: gefüllt wenn aktiv und Text vorhanden
+            KLAUSELN: (klauselnActive && klauselnText.trim())
+              ? `Klauseln:\n${klauselnText.trim()}\n`
+              : '',
           }),
         }
       )
@@ -878,6 +895,82 @@ export default function DocumentForm() {
               ) : (
                 <div className="text-sm text-gray-400">Keine Verknüpfung</div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Klauseln */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ScrollText className="h-4 w-4 text-indigo-500" />
+                  Klauseln
+                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-500">{klauselnActive ? 'ON' : 'OFF'}</span>
+                  <Switch
+                    checked={klauselnActive}
+                    onCheckedChange={setKlauselnActive}
+                    disabled={isFinalized}
+                  />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {/* Klausel-Picker */}
+              {!isFinalized && klauseln.length > 0 && (
+                <div>
+                  <p className="text-xs text-gray-500 mb-1.5">Klausel einfügen:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {klauseln.map(k => (
+                      <button
+                        key={k.id}
+                        type="button"
+                        className="text-xs px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                        onClick={() => {
+                          const ta = klauselnTextareaRef.current
+                          if (!ta) {
+                            setKlauselnText(prev => prev ? prev + '\n' + k.inhalt : k.inhalt)
+                            return
+                          }
+                          const start = ta.selectionStart ?? klauselnText.length
+                          const end = ta.selectionEnd ?? klauselnText.length
+                          const before = klauselnText.slice(0, start)
+                          const after = klauselnText.slice(end)
+                          const insert = (before && !before.endsWith('\n')) ? '\n' + k.inhalt : k.inhalt
+                          const newText = before + insert + after
+                          setKlauselnText(newText)
+                          // Cursor hinter eingefügten Text setzen
+                          setTimeout(() => {
+                            ta.focus()
+                            const pos = before.length + insert.length
+                            ta.setSelectionRange(pos, pos)
+                          }, 0)
+                        }}
+                      >
+                        {k.bezeichnung}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Klausel-Textfeld */}
+              <Textarea
+                ref={klauselnTextareaRef}
+                value={klauselnText}
+                onChange={e => setKlauselnText(e.target.value)}
+                disabled={isFinalized}
+                placeholder="Klauseltext hier eingeben oder oben aus Liste auswählen…"
+                rows={6}
+                className="resize-y text-sm font-mono"
+              />
+              <p className="text-xs text-gray-400">
+                Platzhalter <code className="bg-gray-100 px-1 rounded">{'{{KLAUSELN}}'}</code> in der Vorlage wird
+                {klauselnActive && klauselnText.trim()
+                  ? ' mit dem Klauseltext gefüllt (Switch ON).'
+                  : ' nicht gefüllt (Switch OFF oder kein Text).'}
+              </p>
             </CardContent>
           </Card>
 
