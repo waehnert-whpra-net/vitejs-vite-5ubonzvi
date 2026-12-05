@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   ArrowLeft, Save, CalendarDays, Building2,
-  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt
+  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search,
 } from 'lucide-react'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -51,6 +51,8 @@ export default function GroupUsageForm() {
   const [deleting, setDeleting] = useState(false)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [folderError, setFolderError] = useState<string | null>(null)
+  const [contactSearch, setContactSearch] = useState('')
+  const [unitSearch, setUnitSearch] = useState('')
 
   const handleDelete = async () => {
     if (!id) return
@@ -164,6 +166,29 @@ export default function GroupUsageForm() {
     if (!c) return ''
     if (c.is_company) return c.company_name ?? ''
     return [c.first_name, c.last_name].filter(Boolean).join(' ')
+  }
+
+  const selectedContact = contacts.find(c => c.id === form.contact_id)
+
+  const filteredContacts = contacts.filter(c => {
+    if (!contactSearch) return false
+    const name = getContactName(c)
+    return name.toLowerCase().includes(contactSearch.toLowerCase())
+  })
+
+  // Einheiten: ausgewählte zuerst, dann nach Suchbegriff gefiltert
+  const sortedUnits = (units: any[]) => {
+    const selected = units.filter(u => unitPersons.has(u.id))
+    const rest = units.filter(u => !unitPersons.has(u.id))
+    const search = unitSearch.toLowerCase()
+    const filter = (list: any[]) => !search
+      ? list
+      : list.filter(u =>
+          (u.name ?? '').toLowerCase().includes(search) ||
+          (u.short_code ?? '').toLowerCase().includes(search) ||
+          (u.area?.name ?? '').toLowerCase().includes(search)
+        )
+    return [...filter(selected), ...filter(rest)]
   }
 
   const buildGroupFolderName = (): string => {
@@ -344,16 +369,57 @@ export default function GroupUsageForm() {
                     Neuer Kontakt
                   </Button>
                 </div>
-                <select
-                  className="w-full mt-1 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  value={form.contact_id}
-                  onChange={e => setForm(f => ({ ...f, contact_id: e.target.value }))}
-                >
-                  <option value="">– kein Kontakt –</option>
-                  {contacts.map(c => (
-                    <option key={c.id} value={c.id}>{getContactName(c)}</option>
-                  ))}
-                </select>
+                <div className="mt-1 space-y-2">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      placeholder="Kontakt suchen…"
+                      value={contactSearch}
+                      onChange={e => setContactSearch(e.target.value)}
+                      className="pl-10"
+                      readOnly={isReadOnly}
+                    />
+                  </div>
+                  {selectedContact && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.open(`/contacts/${form.contact_id}/edit`, '_blank')}
+                        className="flex-1 text-left text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded transition-colors"
+                      >
+                        ✅ {getContactName(selectedContact)}
+                      </button>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((f: any) => ({ ...f, contact_id: '' }))}
+                          className="text-gray-400 hover:text-red-500 transition-colors"
+                          title="Kontakt entfernen"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {contactSearch && (
+                    <div className="border rounded-md bg-white shadow-sm max-h-48 overflow-y-auto">
+                      {filteredContacts.length === 0 ? (
+                        <p className="px-3 py-2 text-sm text-gray-400">Keine Treffer</p>
+                      ) : filteredContacts.slice(0, 20).map(c => (
+                        <button
+                          key={c.id}
+                          onClick={() => { setForm((f: any) => ({ ...f, contact_id: c.id })); setContactSearch('') }}
+                          className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm border-b last:border-0"
+                        >
+                          <span className="font-medium">{getContactName(c)}</span>
+                          {(c as any).email_main && (
+                            <span className="text-gray-400 ml-2 text-xs">{(c as any).email_main}</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -492,17 +558,39 @@ export default function GroupUsageForm() {
             </CardHeader>
             <CardContent>
               {dateRangeOk && availableUnits && (
-                <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                  {availableUnits.map((unit: any) => {
-                    const persons = unitPersons.get(unit.id)
-                    const selected = !!persons
+                <>
+                  {/* Einheiten-Suchfilter */}
+                  <div className="relative mb-3">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      placeholder="Einheiten filtern…"
+                      value={unitSearch}
+                      onChange={e => setUnitSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                  {(() => {
+                    const list = sortedUnits(availableUnits)
+                    const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
+                    return list.map((unit: any, idx: number) => {
+                      const persons = unitPersons.get(unit.id)
+                      const selected = !!persons
+                      const showDivider = unitPersons.size > 0 && idx === firstUnselectedIdx
                     const available = unit.is_available
                     const maxTotal = unit.max_extra_beds ?? unit.max_persons ?? 0
                     const maxExtra = Math.max(0, (unit.max_extra_beds ?? 0) - (unit.max_persons ?? 0))
 
-                    return (
+                      return (
+                        <div key={unit.id}>
+                        {showDivider && (
+                          <div className="flex items-center gap-2 py-1 mb-1">
+                            <div className="flex-1 border-t border-gray-200" />
+                            <span className="text-xs text-gray-400 shrink-0">Weitere Einheiten</span>
+                            <div className="flex-1 border-t border-gray-200" />
+                          </div>
+                        )}
                       <div
-                        key={unit.id}
                         className={`
                           rounded-lg border transition-all
                           ${selected
@@ -597,9 +685,12 @@ export default function GroupUsageForm() {
                           </div>
                         )}
                       </div>
-                    )
-                  })}
+                      </div>
+                      )
+                    })
+                  })()}
                 </div>
+                </>
               )}
               {dateRangeOk && !availableUnits && (
                 <div className="text-center text-gray-400 py-8 text-sm">Lade Einheiten...</div>
