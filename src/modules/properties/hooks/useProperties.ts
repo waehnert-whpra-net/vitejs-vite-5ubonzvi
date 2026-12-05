@@ -75,6 +75,7 @@ export type PropertyUsage = {
   return_notes: string | null
   children_count: number
   adults_count: number
+  extra_beds_count: number
   is_active: boolean
   show_in_calendar: boolean
   calendar_comment: string | null

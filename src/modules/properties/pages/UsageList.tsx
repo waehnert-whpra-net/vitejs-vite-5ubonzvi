@@ -4,7 +4,7 @@ import { usePropertyUsages, useDeletePropertyUsage } from '@/modules/properties/
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed } from 'lucide-react'
 
 export default function UsageList() {
   const navigate = useNavigate()
@@ -215,11 +215,16 @@ export default function UsageList() {
                         <CalendarDays className="h-3 w-3" />
                         {formatDate(usage.date_from)} – {usage.is_unlimited ? '∞' : formatDate(usage.date_to)}
                       </span>
-                      {(usage.adults_count > 0 || usage.children_count > 0) && (
+                      {(usage.adults_count > 0 || usage.children_count > 0 || usage.extra_beds_count > 0) && (
                         <span className="flex items-center gap-1 shrink-0">
                           <Users className="h-3 w-3" />
-                          {usage.adults_count} Erw.
-                          {usage.children_count > 0 && `, ${usage.children_count} Kinder`}
+                          {usage.adults_count > 0 && `${usage.adults_count} Erw.`}
+                          {usage.children_count > 0 && ` ${usage.children_count} Kinder`}
+                          {usage.extra_beds_count > 0 && (
+                            <span className="flex items-center gap-0.5">
+                              <Bed className="h-3 w-3" />{usage.extra_beds_count}
+                            </span>
+                          )}
                         </span>
                       )}
                       {usage.rent_actual != null && (
