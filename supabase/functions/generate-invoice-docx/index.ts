@@ -88,6 +88,7 @@ interface RequestPayload {
   folderUrl?: string | null
   folderPath?: string | null
   fileName: string
+  KLAUSELN?: string
 }
 
 // ─── Graph Token ──────────────────────────────────────────────────────────────
@@ -211,6 +212,12 @@ function buildAnrede(contact: Contact | null): string {
     return para(run(`Sehr geehrte Damen und Herren,`))
   }
   return para(run('Sehr geehrte Damen und Herren,'))
+}
+
+function buildKlauseln(text: string | undefined): string {
+  if (!text || !text.trim()) return emptyPara()
+  const lines = text.trim().split('\n')
+  return lines.map(line => para(run(line))).join('')
 }
 
 function buildGrussformel(contact: Contact | null): string {
@@ -537,7 +544,7 @@ serve(async (req) => {
   }
 
   try {
-    const { document: doc, items, firma, folderUrl, folderPath, fileName } =
+    const { document: doc, items, firma, folderUrl, folderPath, fileName, KLAUSELN } =
       await req.json() as RequestPayload
 
     if (!doc || !items || !firma || !fileName) {
@@ -576,6 +583,7 @@ serve(async (req) => {
       ['{{UNTERSCHRIFT_TITEL}}', para(run(firma.name))],
       // Rückwärtskompatibilität – falls noch ein altes Template mit {{ZAHLUNGSHINWEIS}} existiert
       ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
+      ['{{KLAUSELN}}',           buildKlauseln(KLAUSELN)],
     ])
 
     // ── 4. Template befüllen ──
