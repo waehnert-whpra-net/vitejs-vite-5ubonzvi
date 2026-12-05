@@ -6,7 +6,7 @@ import {
   Info, ShieldCheck, UserCheck, UserX,
   LayoutDashboard, Home, Users, CalendarDays,
   BookOpen, Receipt, CreditCard, FileInput, BookMarked, Tag,
-  Contact2, MapPin, Wrench, UsersRound, Package,
+  Contact2, MapPin, Wrench, UsersRound, Package, FileText,
 } from 'lucide-react'
 
 // ── Menüstruktur (identisch mit Layout) ──────────────────────────────────────
@@ -18,6 +18,7 @@ const MAIN_ITEMS = [
 ]
 
 const ACCOUNTING_ITEMS = [
+  { path: '/documents',                  label: 'Belege',            icon: FileText },
   { path: '/accounting/buchungssaetze',  label: 'Buchungssätze',    icon: BookOpen },
   { path: '/accounting/buchungen',       label: 'Buchungen',         icon: Receipt },
   { path: '/accounting/transactions',    label: 'Geldkonten',        icon: CreditCard },

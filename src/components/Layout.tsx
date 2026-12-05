@@ -32,7 +32,6 @@ export default function Layout() {
     { path: '/properties/units',    label: 'Einheiten',  icon: Home },
     { path: '/properties/usages',   label: 'Nutzungen',  icon: Users },
     { path: '/calendar',            label: 'Kalender',   icon: CalendarDays },
-    { path: '/documents',           label: 'Belege',     icon: Receipt },
   ]
 
   const moreItems = [
