@@ -69,6 +69,55 @@ export function useDeleteKlausel() {
   })
 }
 
+// ─── Document ↔ Klauseln Many-to-Many ────────────────────────────────────────
+
+export function useDocumentKlauseln(documentId: string | undefined) {
+  return useQuery({
+    queryKey: ['document_klauseln', documentId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('document_klauseln')
+        .select('klausel_id, klauseln(id, bezeichnung, inhalt, sort_order)')
+        .eq('document_id', documentId!)
+      if (error) throw error
+      return (data ?? []).map((r: any) => r.klauseln as Klausel)
+    },
+    enabled: !!documentId,
+  })
+}
+
+export function useAddDocumentKlausel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, klauselId }: { documentId: string; klauselId: string }) => {
+      const { error } = await supabase
+        .from('document_klauseln')
+        .insert({ document_id: documentId, klausel_id: klauselId })
+      if (error) throw error
+    },
+    onSuccess: (_d, { documentId }) => {
+      qc.invalidateQueries({ queryKey: ['document_klauseln', documentId] })
+    },
+  })
+}
+
+export function useRemoveDocumentKlausel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, klauselId }: { documentId: string; klauselId: string }) => {
+      const { error } = await supabase
+        .from('document_klauseln')
+        .delete()
+        .eq('document_id', documentId)
+        .eq('klausel_id', klauselId)
+      if (error) throw error
+    },
+    onSuccess: (_d, { documentId }) => {
+      qc.invalidateQueries({ queryKey: ['document_klauseln', documentId] })
+    },
+  })
+}
+
 // ─── Article ↔ Klauseln Many-to-Many ─────────────────────────────────────────
 
 export function useArticleKlauseln(articleId: string | undefined) {

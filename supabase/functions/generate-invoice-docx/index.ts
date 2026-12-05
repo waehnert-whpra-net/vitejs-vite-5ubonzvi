@@ -88,7 +88,8 @@ interface RequestPayload {
   folderUrl?: string | null
   folderPath?: string | null
   fileName: string
-  KLAUSELN?: string
+  klauselnActive?: boolean
+  klauseln?: Array<{ bezeichnung: string; inhalt: string }>
 }
 
 // ─── Graph Token ──────────────────────────────────────────────────────────────
@@ -214,10 +215,20 @@ function buildAnrede(contact: Contact | null): string {
   return para(run('Sehr geehrte Damen und Herren,'))
 }
 
-function buildKlauseln(text: string | undefined): string {
-  if (!text || !text.trim()) return emptyPara()
-  const lines = text.trim().split('\n')
-  return lines.map(line => para(run(line))).join('')
+function runUnderline(text: string): string {
+  return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`
+}
+
+function buildKlauseln(
+  klauseln: Array<{ bezeichnung: string; inhalt: string }> | undefined,
+  active: boolean | undefined,
+): string {
+  if (!active || !klauseln || klauseln.length === 0) return emptyPara()
+  return klauseln.map(k =>
+    para(runUnderline(k.bezeichnung)) +
+    para(run(k.inhalt)) +
+    emptyPara()
+  ).join('')
 }
 
 function buildGrussformel(contact: Contact | null): string {
@@ -544,7 +555,7 @@ serve(async (req) => {
   }
 
   try {
-    const { document: doc, items, firma, folderUrl, folderPath, fileName, KLAUSELN } =
+    const { document: doc, items, firma, folderUrl, folderPath, fileName, klauselnActive, klauseln } =
       await req.json() as RequestPayload
 
     if (!doc || !items || !firma || !fileName) {
@@ -583,7 +594,7 @@ serve(async (req) => {
       ['{{UNTERSCHRIFT_TITEL}}', para(run(firma.name))],
       // Rückwärtskompatibilität – falls noch ein altes Template mit {{ZAHLUNGSHINWEIS}} existiert
       ['{{ZAHLUNGSHINWEIS}}',    buildZahlungshinweis(doc, firma)],
-      ['{{KLAUSELN}}',           buildKlauseln(KLAUSELN)],
+      ['{{KLAUSELN}}',           buildKlauseln(klauseln, klauselnActive)],
     ])
 
     // ── 4. Template befüllen ──
