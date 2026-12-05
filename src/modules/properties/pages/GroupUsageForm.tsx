@@ -35,7 +35,7 @@ export default function GroupUsageForm() {
 
   const { data: existing } = useGroupUsage(id ?? '')
   const { data: allUnits = [] } = usePropertyUnits()
-  const { data: linkedDocs = [] } = useDocumentsByGroupUsage(id ?? '')
+  const { data: linkedDocs = [] } = useDocumentsByGroupUsage(id ?? null)
   const { data: contactResult } = useContacts('', 0, 200)
   const contacts = contactResult?.data ?? []
   const saveGroup = useSaveGroupUsage()

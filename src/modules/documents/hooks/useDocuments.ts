@@ -170,18 +170,14 @@ export function useDocument(id: string) {
   })
 }
 
-export function useDocumentsByGroupUsage(groupUsage: { contact_id?: string | null; date_from?: string | null; date_to?: string | null } | null) {
-  const contactId = groupUsage?.contact_id ?? ''
+export function useDocumentsByGroupUsage(groupUsageId: string | null) {
   return useQuery({
-    queryKey: ['documents_by_group_usage', contactId],
+    queryKey: ['documents_by_group_usage', groupUsageId],
     queryFn: async () => {
-      // Alle Belege des Kontakts ohne Einzelnutzungsverknüpfung.
-      // Gastroevents speichern keine usage_id, daher ist IS NULL das entscheidende Kriterium.
       const { data, error } = await supabase
         .from('documents')
         .select('id, document_number, date, document_type:document_types(name, prefix)')
-        .eq('contact_id', contactId)
-        .is('usage_id', null)
+        .eq('group_usage_id', groupUsageId!)
         .neq('is_active', false)
         .order('date', { ascending: false })
       if (error) throw error
@@ -192,7 +188,7 @@ export function useDocumentsByGroupUsage(groupUsage: { contact_id?: string | nul
         document_type: { name: string; prefix: string } | null
       }>
     },
-    enabled: !!contactId,
+    enabled: !!groupUsageId,
   })
 }
 
@@ -227,6 +223,7 @@ export function useCreateDocument() {
       prefix: string
       contact_id?: string | null
       usage_id?: string | null
+      group_usage_id?: string | null
       subject_line2?: string | null
       service_from?: string | null
       service_to?: string | null
@@ -256,6 +253,7 @@ export function useCreateDocument() {
           date: today,
           contact_id: params.contact_id ?? null,
           usage_id: params.usage_id ?? null,
+          group_usage_id: params.group_usage_id ?? null,
           subject_line2: params.subject_line2 ?? null,
           service_from: params.service_from ?? null,
           service_to: params.service_to ?? null,
