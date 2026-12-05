@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePropertyUnit, usePropertyAreas, useSavePropertyUnit, useDeletePropertyUnit } from '@/modules/properties/hooks/useProperties'
 import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
+import { useArticles } from '@/modules/documents/hooks/useDocuments'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,6 +28,7 @@ export default function UnitForm() {
   const isAdmin = useIsAdmin()
   const canWrite = useCanWrite()
   const isReadOnly = !canWrite
+  const { data: articles = [] } = useArticles()
   const floorPlanInputRef = useRef<HTMLInputElement>(null)
 
   const [saving, setSaving] = useState(false)
@@ -77,7 +79,8 @@ export default function UnitForm() {
     notes: '',
     document_folder: '',
     rechnungstext: '',
-    konditionen: '',
+    klauseln: '',
+    article_id: '',
   })
 
   // Automatische Berechnung: Berechnet pro Woche
@@ -135,7 +138,8 @@ export default function UnitForm() {
       notes: existing.notes ?? '',
       document_folder: existing.document_folder ?? '',
       rechnungstext: existing.rechnungstext ?? '',
-      konditionen: existing.konditionen ?? '',
+      klauseln: existing.klauseln ?? '',
+      article_id: existing.article_id ?? '',
     })
     if (existing.floor_plan) setFloorPlanPreview(existing.floor_plan)
   }, [existing])
@@ -231,7 +235,8 @@ export default function UnitForm() {
         notes: form.notes || null,
         document_folder: form.document_folder || null,
         rechnungstext: form.rechnungstext.trim() || null,
-        konditionen: form.konditionen.trim() || null,
+        klauseln: form.klauseln.trim() || null,
+        article_id: form.article_id || null,
       })
       navigate('/properties/units')
     } catch (err: any) {
@@ -516,10 +521,10 @@ export default function UnitForm() {
               />
             </div>
 
-            {/* Konditionen */}
+            {/* Klauseln */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <Label>Konditionen</Label>
+                <Label>Klauseln</Label>
                 <button
                   type="button"
                   onClick={() => setKonditionenExpanded(v => !v)}
@@ -534,10 +539,35 @@ export default function UnitForm() {
                 rows={konditionenExpanded ? 8 : 1}
                 className="mt-0 transition-all duration-200"
                 placeholder="Zahlungsbedingungen, Stornobedingungen …"
-                value={form.konditionen}
+                value={form.klauseln}
                 readOnly={isReadOnly}
-                onChange={e => set('konditionen', e.target.value)}
+                onChange={e => set('klauseln', e.target.value)}
               />
+            </div>
+
+            {/* Stammartikel */}
+            <div>
+              <Label>Stammartikel</Label>
+              <Select
+                value={form.article_id || '__none__'}
+                onValueChange={v => set('article_id', v === '__none__' ? '' : v)}
+                disabled={isReadOnly}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Kein Artikel verknüpft" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">– kein Artikel –</SelectItem>
+                  {articles.map(a => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}{a.gross_price != null ? ` (${a.gross_price.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €)` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Wird beim Erstellen eines Belegs für diese Einheit vorgeschlagen.
+              </p>
             </div>
 
           </CardContent>

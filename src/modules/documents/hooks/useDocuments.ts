@@ -60,6 +60,7 @@ export type Article = {
   net_price: number | null
   gross_price: number | null
   vat_rate: number
+  klausel: string | null
   sort_order: number
   is_active: boolean
 }

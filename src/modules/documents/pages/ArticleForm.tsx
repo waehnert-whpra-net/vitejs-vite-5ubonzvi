@@ -24,6 +24,7 @@ export default function ArticleForm() {
     net_price: '',
     gross_price: '',
     vat_rate: '19',
+    klausel: '',
   }
 
   const [form, setForm] = useState(empty)
@@ -42,6 +43,7 @@ export default function ArticleForm() {
       net_price: existing.net_price != null ? existing.net_price.toString() : '',
       gross_price: existing.gross_price != null ? existing.gross_price.toString() : '',
       vat_rate: existing.vat_rate.toString(),
+      klausel: existing.klausel ?? '',
     })
     setPriceMode(existing.net_price != null && existing.gross_price == null ? 'net' : 'gross')
   }, [existing])
@@ -101,6 +103,7 @@ export default function ArticleForm() {
         net_price: form.net_price ? parseFloat(form.net_price) : null,
         gross_price: form.gross_price ? parseFloat(form.gross_price) : null,
         vat_rate: parseFloat(form.vat_rate) || 19,
+        klausel: form.klausel.trim() || null,
       })
       navigate('/documents/articles')
     } catch (err: any) {
@@ -141,6 +144,15 @@ export default function ArticleForm() {
                 value={form.description}
                 onChange={e => set('description', e.target.value)}
                 placeholder="Zusätzliche Beschreibung für den Beleg"
+              />
+            </div>
+            <div>
+              <Label>Klausel (optional)</Label>
+              <textarea
+                className="mt-1 w-full min-h-16 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                value={form.klausel}
+                onChange={e => set('klausel', e.target.value)}
+                placeholder="Zahlungsbedingungen, Stornobedingungen …"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

@@ -51,7 +51,8 @@ export type PropertyUnit = {
   notes: string | null
   document_folder: string | null
   rechnungstext: string | null
-  konditionen: string | null
+  klauseln: string | null
+  article_id: string | null
   is_active: boolean
   area?: PropertyArea
 }
