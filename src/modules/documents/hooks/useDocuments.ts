@@ -177,7 +177,7 @@ export function useDocumentsByUsage(usageId: string) {
         .from('documents')
         .select('id, document_number, date, document_type:document_types(name, prefix)')
         .eq('usage_id', usageId)
-        .eq('is_active', true)
+        .neq('is_active', false)
         .order('date', { ascending: false })
       if (error) throw error
       return data as unknown as Array<{

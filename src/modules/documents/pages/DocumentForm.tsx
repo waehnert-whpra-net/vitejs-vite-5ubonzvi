@@ -3,10 +3,11 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useDocument, useDocumentTypes, useArticles,
   useCreateDocument, useUpdateDocument, useSaveDocumentItems,
-  useDuplicateDocument, calcVatSummary, grossToNet, netToGross,
+  useDuplicateDocument, useDeleteDocument, calcVatSummary, grossToNet, netToGross,
   type DocumentItem,
 } from '@/modules/documents/hooks/useDocuments'
 import { useContacts } from '@/hooks/useContacts'
+import { useIsSuperAdmin } from '@/hooks/usePermissions'
 import { usePropertyUsage, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -107,6 +108,8 @@ export default function DocumentForm() {
   const updateDoc = useUpdateDocument()
   const saveItems = useSaveDocumentItems()
   const duplicateDoc = useDuplicateDocument()
+  const deleteDoc = useDeleteDocument()
+  const { data: isSuperAdmin } = useIsSuperAdmin()
 
   // ─── Formularstate ──────────────────────────────────────────────────────────
   const [docTypeId, setDocTypeId] = useState(prefill?.document_type_id ?? '')
@@ -252,6 +255,13 @@ export default function DocumentForm() {
     } : it))
     setShowArticlePicker(null)
     setArticleSearch('')
+  }
+
+  const handleDelete = async () => {
+    if (!id) return
+    if (!confirm('Beleg wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.')) return
+    await deleteDoc.mutateAsync(id)
+    navigate('/documents')
   }
 
   // ─── Summen ─────────────────────────────────────────────────────────────────
@@ -484,6 +494,17 @@ export default function DocumentForm() {
           )}
         </div>
         <div className="flex gap-2">
+          {isEdit && isSuperAdmin && (
+            <Button
+              variant="outline"
+              className="gap-2 border-red-200 text-red-600 hover:bg-red-50"
+              onClick={handleDelete}
+              disabled={deleteDoc.isPending}
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleteDoc.isPending ? 'Wird gelöscht…' : 'Löschen'}
+            </Button>
+          )}
           {isFinalized && (
             <Button variant="outline" className="gap-2" onClick={handleDuplicate}>
               <Copy className="h-4 w-4" /> Duplizieren
