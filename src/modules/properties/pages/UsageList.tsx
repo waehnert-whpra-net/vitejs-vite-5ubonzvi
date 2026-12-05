@@ -227,9 +227,12 @@ export default function UsageList() {
                           {formatCurrency(usage.rent_actual)} / {usage.rental_period ?? 'Periode'}
                         </span>
                       )}
-                      {usage.notes && (
-                        <span className="truncate text-gray-400 italic" title={usage.notes}>
-                          · {usage.notes}
+                      {((usage as any).group_usage?.notes || usage.notes) && (
+                        <span
+                          className="truncate text-gray-400 italic"
+                          title={(usage as any).group_usage?.notes ?? usage.notes}
+                        >
+                          · {(usage as any).group_usage?.notes ?? usage.notes}
                         </span>
                       )}
                     </div>
