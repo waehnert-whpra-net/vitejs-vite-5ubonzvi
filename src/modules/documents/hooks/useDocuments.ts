@@ -178,7 +178,8 @@ export function useDocumentsByGroupUsage(groupUsageId: string | null) {
         .from('documents')
         .select('id, document_number, date, document_type:document_types(name, prefix)')
         .eq('group_usage_id', groupUsageId!)
-        .neq('is_active', false)
+        // is_active kann null, true oder false sein; wir wollen alles außer explizit false
+        .or('is_active.is.null,is_active.eq.true')
         .order('date', { ascending: false })
       if (error) throw error
       return data as unknown as Array<{
@@ -200,7 +201,7 @@ export function useDocumentsByUsage(usageId: string) {
         .from('documents')
         .select('id, document_number, date, document_type:document_types(name, prefix)')
         .eq('usage_id', usageId)
-        .neq('is_active', false)
+        .or('is_active.is.null,is_active.eq.true')
         .order('date', { ascending: false })
       if (error) throw error
       return data as unknown as Array<{
