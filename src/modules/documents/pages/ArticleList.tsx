@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useArticles, useDeleteArticle } from '@/modules/documents/hooks/useDocuments'
+import { useArticles, useDeleteArticle, useDuplicateArticle } from '@/modules/documents/hooks/useDocuments'
+import type { Article } from '@/modules/documents/hooks/useDocuments'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Package } from 'lucide-react'
+import { Plus, Pencil, Trash2, Package, Copy } from 'lucide-react'
 
 function fmt(n: number | null | undefined) {
   if (n == null) return '–'
@@ -14,7 +15,19 @@ export default function ArticleList() {
   const navigate = useNavigate()
   const { data: articles = [], isLoading } = useArticles()
   const deleteArticle = useDeleteArticle()
+  const duplicateArticle = useDuplicateArticle()
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [duplicating, setDuplicating] = useState<string | null>(null)
+
+  const handleDuplicate = async (a: Article) => {
+    setDuplicating(a.id)
+    try {
+      const newId = await duplicateArticle.mutateAsync(a)
+      navigate(`/documents/articles/${newId}/edit`)
+    } finally {
+      setDuplicating(null)
+    }
+  }
 
   if (isLoading) return <div className="p-6 text-gray-500">Wird geladen…</div>
 
@@ -69,6 +82,14 @@ export default function ArticleList() {
                     <td className="px-4 py-3 text-right tabular-nums text-gray-500">{a.vat_rate} %</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-blue-600"
+                          title="Duplizieren"
+                          disabled={duplicating === a.id}
+                          onClick={() => handleDuplicate(a)}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7"
                           onClick={() => navigate(`/documents/articles/${a.id}/edit`)}>
                           <Pencil className="h-3.5 w-3.5" />

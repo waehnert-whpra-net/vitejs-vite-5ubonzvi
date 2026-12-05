@@ -379,6 +379,20 @@ export function useSaveArticle() {
   })
 }
 
+export function useDuplicateArticle() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: Article) => {
+      const { id: _id, ...rest } = a
+      const copy = { ...rest, name: `${a.name} (Kopie)` }
+      const { data, error } = await supabase.from('articles').insert(copy).select('id').single()
+      if (error) throw error
+      return data.id as string
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['articles'] }),
+  })
+}
+
 export function useDeleteArticle() {
   const qc = useQueryClient()
   return useMutation({
