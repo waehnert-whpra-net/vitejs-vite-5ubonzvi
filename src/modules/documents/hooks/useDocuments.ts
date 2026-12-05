@@ -264,7 +264,11 @@ export function useCreateDocument() {
       if (error) throw error
       return data.id as string
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['documents'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['documents'] })
+      qc.invalidateQueries({ queryKey: ['documents_by_group_usage'] })
+      qc.invalidateQueries({ queryKey: ['documents_by_usage'] })
+    },
   })
 }
 
