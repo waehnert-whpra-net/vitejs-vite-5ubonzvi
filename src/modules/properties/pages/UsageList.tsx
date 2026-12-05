@@ -56,6 +56,56 @@ export default function UsageList() {
     }
   }
 
+  // Gastro-Events zu einer Zeile pro Gruppe konsolidieren
+  type RegularRow = { kind: 'regular'; usage: typeof filtered[0] }
+  type GroupRow = {
+    kind: 'group'
+    groupId: string
+    groupName: string
+    groupNotes: string | null
+    contact: typeof filtered[0]['contact']
+    date_from: string | null
+    date_to: string | null
+    usages: typeof filtered
+    totals: { adults: number; children: number; extraBeds: number }
+    firstUsage: typeof filtered[0]
+  }
+  type DisplayRow = RegularRow | GroupRow
+
+  const displayRows: DisplayRow[] = []
+  const seenGroups = new Set<string>()
+  for (const usage of filtered) {
+    const gu = (usage as any).group_usage
+    if (gu) {
+      if (!seenGroups.has(gu.id)) {
+        seenGroups.add(gu.id)
+        const groupUsages = filtered.filter(u => (u as any).group_usage?.id === gu.id)
+        const totals = groupUsages.reduce(
+          (acc, u) => ({
+            adults: acc.adults + u.adults_count,
+            children: acc.children + u.children_count,
+            extraBeds: acc.extraBeds + u.extra_beds_count,
+          }),
+          { adults: 0, children: 0, extraBeds: 0 }
+        )
+        displayRows.push({
+          kind: 'group',
+          groupId: gu.id,
+          groupName: gu.name,
+          groupNotes: gu.notes ?? null,
+          contact: usage.contact,
+          date_from: usage.date_from,
+          date_to: usage.date_to,
+          usages: groupUsages,
+          totals,
+          firstUsage: usage,
+        })
+      }
+    } else {
+      displayRows.push({ kind: 'regular', usage })
+    }
+  }
+
   const formatDate = (date: string | null) =>
     date ? new Date(date).toLocaleDateString('de-DE') : '–'
 
@@ -91,7 +141,7 @@ export default function UsageList() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Nutzungen</h1>
-          <p className="text-gray-500 mt-1">{filtered.length} Nutzungen</p>
+          <p className="text-gray-500 mt-1">{displayRows.length} Einträge</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -153,7 +203,7 @@ export default function UsageList() {
       {/* Liste */}
       {!isLoading && (
         <div className="grid gap-3">
-          {filtered.length === 0 && (
+          {displayRows.length === 0 && (
             <Card>
               <CardContent className="py-12 text-center text-gray-400">
                 <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-30" />
@@ -162,122 +212,154 @@ export default function UsageList() {
             </Card>
           )}
 
-          {filtered.map(usage => (
-            <Card key={usage.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-4">
-                  {/* Icon */}
-                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${(usage as any).group_usage ? 'bg-indigo-600' : 'bg-indigo-100'}`}>
-                    {(usage as any).group_usage
-                      ? <UsersRound className="h-6 w-6 text-white" />
-                      : <Users className="h-6 w-6 text-indigo-600" />
-                    }
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {(usage as any).group_usage ? (
-                        <>
-                          <span className="font-semibold text-gray-900">
-                            {(usage as any).group_usage.name}
-                          </span>
+          {displayRows.map(row => {
+            if (row.kind === 'group') {
+              const { groupId, groupName, groupNotes, contact, date_from, date_to, usages: groupUsages, totals, firstUsage } = row
+              const contactName = !contact ? 'Unbekannt'
+                : contact.is_company ? (contact.company_name ?? '–')
+                : [contact.first_name, contact.last_name].filter(Boolean).join(' ') || '–'
+              return (
+                <Card key={`group-${groupId}`} className="hover:shadow-md transition-shadow">
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-indigo-600">
+                        <UsersRound className="h-6 w-6 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-gray-900">{groupName}</span>
                           <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
                             <UsersRound className="h-3 w-3" />
                             Gastro-Event
                           </span>
-                          <span className="text-xs text-gray-500">
-                            {getContactName(usage)}
+                          <span className="text-xs text-gray-500">{contactName}</span>
+                          {groupUsages.map(u => u.unit && (
+                            <span key={u.id} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
+                              {u.unit.short_code ?? u.unit.name}
+                            </span>
+                          ))}
+                          {getStatusBadge(firstUsage)}
+                        </div>
+                        <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
+                          <span className="flex items-center gap-1 shrink-0">
+                            <CalendarDays className="h-3 w-3" />
+                            {formatDate(date_from)} – {firstUsage.is_unlimited ? '∞' : formatDate(date_to)}
                           </span>
-                        </>
-                      ) : (
-                        <span className="font-semibold text-gray-900">
-                          {getContactName(usage)}
-                        </span>
-                      )}
-                      {usage.unit && (
-                        <>
-                          {usage.unit.name && (
-                            <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
-                              {usage.unit.name}
+                          {(totals.adults > 0 || totals.children > 0 || totals.extraBeds > 0) && (
+                            <span className="flex items-center gap-1 shrink-0">
+                              <Users className="h-3 w-3" />
+                              {totals.adults > 0 && `${totals.adults} Erw.`}
+                              {totals.children > 0 && ` ${totals.children} Kinder`}
+                              {totals.extraBeds > 0 && (
+                                <span className="flex items-center gap-0.5">
+                                  <Bed className="h-3 w-3" />{totals.extraBeds}
+                                </span>
+                              )}
                             </span>
                           )}
-                          <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
-                            {usage.unit.short_code ?? usage.unit.name}
-                          </span>
-                        </>
-                      )}
-                      {getStatusBadge(usage)}
-                    </div>
-
-                    <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
-                      <span className="flex items-center gap-1 shrink-0">
-                        <CalendarDays className="h-3 w-3" />
-                        {formatDate(usage.date_from)} – {usage.is_unlimited ? '∞' : formatDate(usage.date_to)}
-                      </span>
-                      {(usage.adults_count > 0 || usage.children_count > 0 || usage.extra_beds_count > 0) && (
-                        <span className="flex items-center gap-1 shrink-0">
-                          <Users className="h-3 w-3" />
-                          {usage.adults_count > 0 && `${usage.adults_count} Erw.`}
-                          {usage.children_count > 0 && ` ${usage.children_count} Kinder`}
-                          {usage.extra_beds_count > 0 && (
-                            <span className="flex items-center gap-0.5">
-                              <Bed className="h-3 w-3" />{usage.extra_beds_count}
+                          {groupNotes && (
+                            <span className="truncate text-gray-400 italic" title={groupNotes}>
+                              · {groupNotes}
                             </span>
                           )}
-                        </span>
-                      )}
-                      {usage.rent_actual != null && (
-                        <span className="font-medium text-green-600 shrink-0">
-                          {formatCurrency(usage.rent_actual)} / {usage.rental_period ?? 'Periode'}
-                        </span>
-                      )}
-                      {((usage as any).group_usage?.notes || usage.notes) && (
-                        <span
-                          className="truncate text-gray-400 italic"
-                          title={(usage as any).group_usage?.notes ?? usage.notes}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => navigate(`/properties/group-usages/${groupId}/edit`)}
+                          title="Gastro-Event bearbeiten"
+                          className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                         >
-                          · {(usage as any).group_usage?.notes ?? usage.notes}
-                        </span>
-                      )}
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  </CardContent>
+                </Card>
+              )
+            }
 
-                  {/* Aktionen */}
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    {(usage as any).group_usage && (
+            // Regular usage row
+            const { usage } = row
+            return (
+              <Card key={usage.id} className="hover:shadow-md transition-shadow">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-indigo-100">
+                      <Users className="h-6 w-6 text-indigo-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-gray-900">{getContactName(usage)}</span>
+                        {usage.unit && (
+                          <>
+                            {usage.unit.name && (
+                              <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
+                                {usage.unit.name}
+                              </span>
+                            )}
+                            <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
+                              {usage.unit.short_code ?? usage.unit.name}
+                            </span>
+                          </>
+                        )}
+                        {getStatusBadge(usage)}
+                      </div>
+                      <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
+                        <span className="flex items-center gap-1 shrink-0">
+                          <CalendarDays className="h-3 w-3" />
+                          {formatDate(usage.date_from)} – {usage.is_unlimited ? '∞' : formatDate(usage.date_to)}
+                        </span>
+                        {(usage.adults_count > 0 || usage.children_count > 0 || usage.extra_beds_count > 0) && (
+                          <span className="flex items-center gap-1 shrink-0">
+                            <Users className="h-3 w-3" />
+                            {usage.adults_count > 0 && `${usage.adults_count} Erw.`}
+                            {usage.children_count > 0 && ` ${usage.children_count} Kinder`}
+                            {usage.extra_beds_count > 0 && (
+                              <span className="flex items-center gap-0.5">
+                                <Bed className="h-3 w-3" />{usage.extra_beds_count}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {usage.rent_actual != null && (
+                          <span className="font-medium text-green-600 shrink-0">
+                            {formatCurrency(usage.rent_actual)} / {usage.rental_period ?? 'Periode'}
+                          </span>
+                        )}
+                        {usage.notes && (
+                          <span className="truncate text-gray-400 italic" title={usage.notes}>
+                            · {usage.notes}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => navigate(`/properties/group-usages/${(usage as any).group_usage.id}/edit`)}
-                        title="Gastro-Event bearbeiten"
-                        className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        onClick={() => navigate(`/properties/usages/${usage.id}/edit`)}
+                        title="Nutzung bearbeiten"
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => navigate(`/properties/usages/${usage.id}/edit`)}
-                      title="Einzelnutzung bearbeiten"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(usage.id)}
-                      title="Löschen"
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDelete(usage.id)}
+                        title="Löschen"
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
