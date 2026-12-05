@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { usePropertyUsages, useGroupUsages, useDeletePropertyUsage } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsages, useGroupUsages, useDeletePropertyUsage, useDeleteGroupUsage } from '@/modules/properties/hooks/useProperties'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -18,6 +18,7 @@ export default function UsageList() {
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
   const deleteUsage = useDeletePropertyUsage()
+  const deleteGroup = useDeleteGroupUsage()
 
   const getUsageState = (usage: { date_from: string | null; date_to: string | null }): 'current' | 'future' | 'past' => {
     const now = new Date()
@@ -54,6 +55,12 @@ export default function UsageList() {
   const handleDelete = async (id: string) => {
     if (confirm('Nutzung wirklich deaktivieren?')) {
       await deleteUsage.mutateAsync(id)
+    }
+  }
+
+  const handleDeleteGroup = async (id: string, name: string) => {
+    if (confirm(`Gastro-Event „${name}" und alle zugehörigen Einheitenbuchungen löschen?`)) {
+      await deleteGroup.mutateAsync(id)
     }
   }
 
@@ -240,9 +247,15 @@ export default function UsageList() {
                           </span>
                           <span className="text-xs text-gray-500">{contactName}</span>
                           {groupUsages.map(u => u.unit && (
-                            <span key={u.id} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
-                              {u.unit.short_code ?? u.unit.name}
-                            </span>
+                            <a
+                              key={u.id}
+                              href={`/properties/units/${u.unit.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono hover:bg-blue-100 cursor-pointer"
+                            >
+                              {u.unit.name ?? u.unit.short_code}
+                            </a>
                           ))}
                           {getStatusBadge(firstUsage)}
                         </div>
@@ -280,6 +293,15 @@ export default function UsageList() {
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteGroup(groupId, groupName)}
+                          title="Gastro-Event löschen"
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
@@ -300,16 +322,14 @@ export default function UsageList() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-gray-900">{getContactName(usage)}</span>
                         {usage.unit && (
-                          <>
-                            {usage.unit.name && (
-                              <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
-                                {usage.unit.name}
-                              </span>
-                            )}
-                            <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono">
-                              {usage.unit.short_code ?? usage.unit.name}
-                            </span>
-                          </>
+                          <a
+                            href={`/properties/units/${usage.unit.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono hover:bg-blue-100 cursor-pointer"
+                          >
+                            {usage.unit.name ?? usage.unit.short_code}
+                          </a>
                         )}
                         {getStatusBadge(usage)}
                       </div>
