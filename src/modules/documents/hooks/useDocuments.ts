@@ -172,22 +172,18 @@ export function useDocument(id: string) {
 
 export function useDocumentsByGroupUsage(groupUsage: { contact_id?: string | null; date_from?: string | null; date_to?: string | null } | null) {
   const contactId = groupUsage?.contact_id ?? ''
-  const dateFrom = groupUsage?.date_from ?? ''
-  const dateTo = groupUsage?.date_to ?? ''
   return useQuery({
-    queryKey: ['documents_by_group_usage', contactId, dateFrom, dateTo],
+    queryKey: ['documents_by_group_usage', contactId],
     queryFn: async () => {
-      // Suche nach Belegen mit passendem Kontakt + Leistungszeitraum ohne einzelne Nutzungsverknüpfung
-      let q = supabase
+      // Alle Belege des Kontakts ohne Einzelnutzungsverknüpfung.
+      // Gastroevents speichern keine usage_id, daher ist IS NULL das entscheidende Kriterium.
+      const { data, error } = await supabase
         .from('documents')
         .select('id, document_number, date, document_type:document_types(name, prefix)')
         .eq('contact_id', contactId)
         .is('usage_id', null)
         .neq('is_active', false)
         .order('date', { ascending: false })
-      if (dateFrom) q = q.eq('service_from', dateFrom)
-      if (dateTo) q = q.eq('service_to', dateTo)
-      const { data, error } = await q
       if (error) throw error
       return data as unknown as Array<{
         id: string
