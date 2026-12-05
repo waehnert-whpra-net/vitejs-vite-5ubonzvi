@@ -751,9 +751,19 @@ export default function GroupUsageForm() {
               className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
               onClick={() => {
                 const selectedUnitIds = Array.from(unitPersons.keys())
-                const articleIds = selectedUnitIds
-                  .map(uid => allUnits.find(u => u.id === uid)?.article_id)
-                  .filter((aid): aid is string => !!aid)
+                const initialItems = selectedUnitIds
+                  .map(uid => {
+                    const unit = allUnits.find(u => u.id === uid)
+                    if (!unit?.article_id) return null
+                    return {
+                      article_id: unit.article_id,
+                      unit_name: unit.name ?? undefined,
+                      unit_short_code: unit.short_code ?? undefined,
+                      unit_area_name: (unit as any).area?.name ?? undefined,
+                      unit_location: unit.location ?? undefined,
+                    }
+                  })
+                  .filter((x): x is NonNullable<typeof x> => x !== null)
                 navigate('/documents/new', {
                   state: {
                     usage_id: id,
@@ -761,7 +771,7 @@ export default function GroupUsageForm() {
                     service_from: form.date_from || undefined,
                     service_to: form.date_to || undefined,
                     subject_line2: form.name || undefined,
-                    initial_article_ids: articleIds,
+                    initial_items: initialItems,
                   }
                 })
               }}

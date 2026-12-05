@@ -803,14 +803,20 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                 className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
                 onClick={() => {
                   const selectedUnit = units.find(u => u.id === form.unit_id)
-                  const articleIds = selectedUnit?.article_id ? [selectedUnit.article_id] : []
+                  const initialItems = selectedUnit?.article_id ? [{
+                    article_id: selectedUnit.article_id,
+                    unit_name: selectedUnit.name ?? undefined,
+                    unit_short_code: selectedUnit.short_code ?? undefined,
+                    unit_area_name: (selectedUnit as any).area?.name ?? undefined,
+                    unit_location: selectedUnit.location ?? undefined,
+                  }] : []
                   navigate('/documents/new', {
                     state: {
                       usage_id: id,
                       contact_id: form.contact_id || undefined,
                       service_from: form.date_from || undefined,
                       service_to: form.date_to || undefined,
-                      initial_article_ids: articleIds,
+                      initial_items: initialItems,
                     }
                   })
                 }}

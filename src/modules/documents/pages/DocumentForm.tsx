@@ -59,6 +59,13 @@ export default function DocumentForm() {
   const location = useLocation()
 
   // Wenn aus Nutzung geöffnet: Kontext vorbelegen
+  type InitialItem = {
+    article_id: string
+    unit_name?: string
+    unit_short_code?: string
+    unit_area_name?: string
+    unit_location?: string
+  }
   const prefill = location.state as {
     contact_id?: string
     service_from?: string
@@ -66,8 +73,21 @@ export default function DocumentForm() {
     subject_line2?: string
     usage_id?: string
     document_type_id?: string
-    initial_article_ids?: string[]
+    initial_items?: InitialItem[]
   } | null
+
+  function substitutePlaceholders(template: string, unit: {
+    unit_name?: string
+    unit_short_code?: string
+    unit_area_name?: string
+    unit_location?: string
+  }): string {
+    return template
+      .replace(/<Name>/g, unit.unit_name ?? '')
+      .replace(/<Kürzel>/g, unit.unit_short_code ?? '')
+      .replace(/<Bereich>/g, unit.unit_area_name ?? '')
+      .replace(/<Lage>/g, unit.unit_location ?? '')
+  }
 
   const isEdit = !!id
   const { data: existing, isLoading } = useDocument(id ?? '')
@@ -134,22 +154,23 @@ export default function DocumentForm() {
   // Artikel aus Einheit(en) vorbelegen (einmalig, wenn Artikeldaten geladen sind)
   const hasAppliedInitialArticles = useRef(false)
   useEffect(() => {
-    const ids = prefill?.initial_article_ids
-    if (!ids?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
+    const initItems = prefill?.initial_items
+    if (!initItems?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
     hasAppliedInitialArticles.current = true
-    const initialItems = ids
-      .map(aid => articles.find(a => a.id === aid))
-      .filter((a): a is NonNullable<typeof a> => !!a)
-      .map(a => {
+    const initialItems = initItems
+      .map(({ article_id, ...unitCtx }) => {
+        const a = articles.find(x => x.id === article_id)
+        if (!a) return null
         const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
         return newItem({
-          description: a.name,
+          description: substitutePlaceholders(a.name, unitCtx),
           quantity: a.quantity.toString(),
           gross_unit_price: gross.toFixed(2),
           vat_rate: a.vat_rate.toString(),
           article_id: a.id,
         })
       })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
     if (initialItems.length > 0) setItems(initialItems)
   }, [articles])
 
@@ -213,9 +234,16 @@ export default function DocumentForm() {
     const a = articles.find(x => x.id === articleId)
     if (!a) return
     const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
+    const unit = (linkedUsage as any)?.unit
+    const unitCtx = unit ? {
+      unit_name: unit.name ?? undefined,
+      unit_short_code: unit.short_code ?? undefined,
+      unit_area_name: unit.area?.name ?? undefined,
+      unit_location: unit.location ?? undefined,
+    } : {}
     setItems(prev => prev.map(it => it.key === itemKey ? {
       ...it,
-      description: a.name,
+      description: substitutePlaceholders(a.name, unitCtx),
       quantity: a.quantity.toString(),
       gross_unit_price: gross.toFixed(2),
       vat_rate: a.vat_rate.toString(),

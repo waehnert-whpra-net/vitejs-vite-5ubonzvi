@@ -245,7 +245,7 @@ export function usePropertyUsage(id: string) {
         .from('property_usages')
         .select(`
           *,
-          unit:property_units(id, name, short_code, location, color),
+          unit:property_units(id, name, short_code, location, color, area:property_areas(id, name)),
           contact:contacts(id, first_name, last_name, company_name, is_company)
         `)
         .eq('id', id)
