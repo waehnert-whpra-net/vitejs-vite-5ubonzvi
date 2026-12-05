@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useGroupUsage, useSaveGroupUsage, useSavePropertyUsage, useDeletePropertyUsage,
-  useDeleteGroupUsage, useAvailableUnits,
+  useDeleteGroupUsage, useAvailableUnits, usePropertyUnits,
 } from '@/modules/properties/hooks/useProperties'
 import { useContacts } from '@/hooks/useContacts'
 import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
@@ -33,6 +33,7 @@ export default function GroupUsageForm() {
   const newContactId: string | undefined = location.state?.newContactId
 
   const { data: existing } = useGroupUsage(id ?? '')
+  const { data: allUnits = [] } = usePropertyUnits()
   const { data: contactResult } = useContacts('', 0, 200)
   const contacts = contactResult?.data ?? []
   const saveGroup = useSaveGroupUsage()
@@ -748,15 +749,22 @@ export default function GroupUsageForm() {
             <Button
               variant="outline"
               className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
-              onClick={() => navigate('/documents/new', {
-                state: {
-                  usage_id: id,
-                  contact_id: form.contact_id || undefined,
-                  service_from: form.date_from || undefined,
-                  service_to: form.date_to || undefined,
-                  subject_line2: form.name || undefined,
-                }
-              })}
+              onClick={() => {
+                const selectedUnitIds = Array.from(unitPersons.keys())
+                const articleIds = selectedUnitIds
+                  .map(uid => allUnits.find(u => u.id === uid)?.article_id)
+                  .filter((aid): aid is string => !!aid)
+                navigate('/documents/new', {
+                  state: {
+                    usage_id: id,
+                    contact_id: form.contact_id || undefined,
+                    service_from: form.date_from || undefined,
+                    service_to: form.date_to || undefined,
+                    subject_line2: form.name || undefined,
+                    initial_article_ids: articleIds,
+                  }
+                })
+              }}
             >
               <Receipt className="h-4 w-4" />
               Beleg erstellen

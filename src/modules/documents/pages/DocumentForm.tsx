@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useDocument, useDocumentTypes, useArticles,
@@ -66,6 +66,7 @@ export default function DocumentForm() {
     subject_line2?: string
     usage_id?: string
     document_type_id?: string
+    initial_article_ids?: string[]
   } | null
 
   const isEdit = !!id
@@ -130,6 +131,28 @@ export default function DocumentForm() {
 
   const isFinalized = existing?.is_finalized ?? false
 
+  // Artikel aus Einheit(en) vorbelegen (einmalig, wenn Artikeldaten geladen sind)
+  const hasAppliedInitialArticles = useRef(false)
+  useEffect(() => {
+    const ids = prefill?.initial_article_ids
+    if (!ids?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
+    hasAppliedInitialArticles.current = true
+    const initialItems = ids
+      .map(aid => articles.find(a => a.id === aid))
+      .filter((a): a is NonNullable<typeof a> => !!a)
+      .map(a => {
+        const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
+        return newItem({
+          description: a.name,
+          quantity: a.quantity.toString(),
+          gross_unit_price: gross.toFixed(2),
+          vat_rate: a.vat_rate.toString(),
+          article_id: a.id,
+        })
+      })
+    if (initialItems.length > 0) setItems(initialItems)
+  }, [articles])
+
   // Ersten Dokumenttyp vorwählen
   useEffect(() => {
     if (!docTypeId && docTypes.length > 0) setDocTypeId(docTypes[0].id)
@@ -175,6 +198,15 @@ export default function DocumentForm() {
 
   const removeItem = (key: string) => {
     setItems(prev => prev.filter(it => it.key !== key))
+  }
+
+  const duplicateItem = (key: string) => {
+    setItems(prev => {
+      const idx = prev.findIndex(it => it.key === key)
+      if (idx === -1) return prev
+      const copy = { ...prev[idx], key: crypto.randomUUID() }
+      return [...prev.slice(0, idx + 1), copy, ...prev.slice(idx + 1)]
+    })
   }
 
   const applyArticle = (itemKey: string, articleId: string) => {
@@ -535,12 +567,13 @@ export default function DocumentForm() {
             <CardContent className="space-y-2 p-3">
               {/* Header */}
               <div className="grid gap-1 text-xs font-semibold text-gray-400 uppercase tracking-wide px-2"
-                style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem' }}>
+                style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem 2rem' }}>
                 <span className="text-center">Nr.</span>
                 <span>Bezeichnung</span>
                 <span className="text-right">Menge</span>
                 <span className="text-right">Brutto-EP</span>
                 <span className="text-right">MwSt.</span>
+                <span />
                 <span />
               </div>
 
@@ -548,7 +581,7 @@ export default function DocumentForm() {
                 <div key={item.key} className="relative">
                   <div
                     className={`grid gap-1 items-start px-2 py-2 rounded-md ${isFinalized ? 'bg-gray-50' : 'bg-white border border-gray-100 hover:border-blue-100'}`}
-                    style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem' }}
+                    style={{ gridTemplateColumns: '2.5rem 1fr 5rem 7rem 5rem 2rem 2rem' }}
                   >
                     <span className="text-sm text-gray-400 pt-2 text-center">{idx + 1}</span>
 
@@ -633,6 +666,11 @@ export default function DocumentForm() {
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
                     </div>
+                    <button type="button" onClick={() => duplicateItem(item.key)}
+                      title="Position duplizieren"
+                      className="text-gray-300 hover:text-blue-500 pt-2 flex justify-center">
+                      <Copy className="h-4 w-4" />
+                    </button>
                     {!isFinalized && (
                       <button type="button" onClick={() => removeItem(item.key)}
                         className="text-red-300 hover:text-red-500 pt-2 flex justify-center">

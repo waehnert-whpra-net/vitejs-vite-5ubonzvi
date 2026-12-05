@@ -801,14 +801,19 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               <Button
                 variant="outline"
                 className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
-                onClick={() => navigate('/documents/new', {
-                  state: {
-                    usage_id: id,
-                    contact_id: form.contact_id || undefined,
-                    service_from: form.date_from || undefined,
-                    service_to: form.date_to || undefined,
-                  }
-                })}
+                onClick={() => {
+                  const selectedUnit = units.find(u => u.id === form.unit_id)
+                  const articleIds = selectedUnit?.article_id ? [selectedUnit.article_id] : []
+                  navigate('/documents/new', {
+                    state: {
+                      usage_id: id,
+                      contact_id: form.contact_id || undefined,
+                      service_from: form.date_from || undefined,
+                      service_to: form.date_to || undefined,
+                      initial_article_ids: articleIds,
+                    }
+                  })
+                }}
               >
                 <Receipt className="h-4 w-4" />
                 Beleg erstellen
