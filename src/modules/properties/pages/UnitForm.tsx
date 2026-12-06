@@ -143,8 +143,12 @@ export default function UnitForm() {
   const num = (val: string) => val ? parseFloat(val) : null
   const int = (val: string) => val ? parseInt(val) : null
 
-  const toggle = (field: string) =>
-    setForm(prev => ({ ...prev, [field]: !prev[field as keyof typeof prev] }))
+  const toggle = (field: string) => {
+    const newVal = !(form[field as keyof typeof form])
+    setForm(prev => ({ ...prev, [field]: newVal }))
+    // Auto-Save für boolesche Felder bei bestehenden Einheiten
+    if (isEdit) saveUnit.mutate({ id, [field]: newVal } as any)
+  }
 
   const handleFloorPlanFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

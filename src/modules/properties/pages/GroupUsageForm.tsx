@@ -371,36 +371,39 @@ export default function GroupUsageForm() {
               <div>
                 <div className="flex items-center justify-between">
                   <Label>Kontakt / Hauptbuchender</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 h-7 text-xs"
-                    onClick={() => navigate('/contacts/new', {
-                      state: {
-                        returnTo: id && id !== 'new' ? `/properties/group-usages/${id}/edit` : '/properties/group-usages/new',
-                        returnState: {
-                          savedForm: form,
-                          savedUnitPersons: Array.from(unitPersons.entries()),
-                        },
-                      }
-                    })}
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    Neuer Kontakt
-                  </Button>
+                  {!form.contact_id && !isReadOnly && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 h-7 text-xs"
+                      onClick={() => navigate('/contacts/new', {
+                        state: {
+                          returnTo: id && id !== 'new' ? `/properties/group-usages/${id}/edit` : '/properties/group-usages/new',
+                          returnState: {
+                            savedForm: form,
+                            savedUnitPersons: Array.from(unitPersons.entries()),
+                          },
+                        }
+                      })}
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Neuer Kontakt
+                    </Button>
+                  )}
                 </div>
                 <div className="mt-1 space-y-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
-                      placeholder="Kontakt suchen…"
-                      value={contactSearch}
-                      onChange={e => setContactSearch(e.target.value)}
-                      className="pl-10"
-                      readOnly={isReadOnly}
-                    />
-                  </div>
+                  {!form.contact_id && !isReadOnly && (
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Kontakt suchen…"
+                        value={contactSearch}
+                        onChange={e => setContactSearch(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                  )}
                   {selectedContact && (
                     <div className="flex items-center gap-2">
                       <button
@@ -422,7 +425,7 @@ export default function GroupUsageForm() {
                       )}
                     </div>
                   )}
-                  {contactSearch && (
+                  {!form.contact_id && contactSearch && (
                     <div className="border rounded-md bg-white shadow-sm max-h-48 overflow-y-auto">
                       {filteredContacts.length === 0 ? (
                         <p className="px-3 py-2 text-sm text-gray-400">Keine Treffer</p>

@@ -15,7 +15,7 @@ import {
 } from '@/modules/documents/hooks/useKlauseln'
 import { useContacts } from '@/hooks/useContacts'
 import { useIsSuperAdmin } from '@/hooks/usePermissions'
-import { usePropertyUsage, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsage, usePropertyUsages, useGroupUsage } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 // PDF wird jetzt via generate-invoice-docx Edge Function erstellt (Word-Template → PDF)
@@ -129,7 +129,7 @@ export default function DocumentForm() {
   const [contactId, setContactId] = useState(prefill?.contact_id ?? '')
   const [contactSearch, setContactSearch] = useState('')
   const [usageId, setUsageId] = useState(prefill?.usage_id ?? '')
-  const groupUsageId = prefill?.group_usage_id ?? ''
+  const [groupUsageId, setGroupUsageId] = useState(prefill?.group_usage_id ?? '')
   const [usageSearch, setUsageSearch] = useState('')
   const [usageDropdownOpen, setUsageDropdownOpen] = useState(false)
   const [subjectLine2, setSubjectLine2] = useState(prefill?.subject_line2 ?? '')
@@ -153,6 +153,7 @@ export default function DocumentForm() {
     setDocTypeId(existing.document_type_id)
     setContactId(existing.contact_id ?? '')
     setUsageId(existing.usage_id ?? '')
+    setGroupUsageId((existing as any).group_usage_id ?? '')
     setSubjectLine2(existing.subject_line2 ?? '')
     setServiceFrom(existing.service_from ?? '')
     setServiceTo(existing.service_to ?? '')
@@ -226,6 +227,7 @@ export default function DocumentForm() {
 
   // ─── Nutzungs-Verknüpfung ───────────────────────────────────────────────────
   const { data: linkedUsage } = usePropertyUsage(usageId)
+  const { data: linkedGroupUsage } = useGroupUsage(groupUsageId)
   const { data: allUsages = [] } = usePropertyUsages()
 
   function usageLabel(u: (typeof allUsages)[0]): string {
@@ -602,7 +604,7 @@ export default function DocumentForm() {
           {!isFinalized && (
             <Button onClick={handleSave} disabled={saving} className="gap-2">
               <Save className="h-4 w-4" />
-              {saving ? 'Wird gespeichert…' : 'Speichern'}
+              {saving ? 'Wird gespeichert…' : isEdit ? 'Beleg Ändern' : 'Beleg Erstellen'}
             </Button>
           )}
         </div>
@@ -868,7 +870,10 @@ export default function DocumentForm() {
                   <span className="text-xs text-gray-500">{klauselnActive ? 'ON' : 'OFF'}</span>
                   <Switch
                     checked={klauselnActive}
-                    onCheckedChange={setKlauselnActive}
+                    onCheckedChange={val => {
+                      setKlauselnActive(val)
+                      if (isEdit && existing) updateDoc.mutate({ id: existing.id, klauseln_active: val })
+                    }}
                     disabled={isFinalized}
                   />
                 </div>
@@ -972,7 +977,17 @@ export default function DocumentForm() {
           <Card>
             <CardHeader><CardTitle className="text-base">Nutzung (optional)</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {usageId && linkedUsage ? (
+              {groupUsageId && linkedGroupUsage ? (
+                <div className="p-3 bg-purple-50 rounded-md text-sm space-y-1">
+                  <div className="text-xs text-purple-500 font-medium uppercase tracking-wide">Gastro Event</div>
+                  <div className="font-medium text-gray-800">
+                    {(linkedGroupUsage as any).name ?? 'Event'}
+                  </div>
+                  <div className="text-gray-500 text-xs">
+                    {fmtDate((linkedGroupUsage as any).date_from)} – {fmtDate((linkedGroupUsage as any).date_to)}
+                  </div>
+                </div>
+              ) : usageId && linkedUsage ? (
                 <div className="p-3 bg-gray-50 rounded-md text-sm space-y-1">
                   <div className="font-medium text-gray-800">
                     {usageLabel(linkedUsage as any)}

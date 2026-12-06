@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowLeft, Save, Search, UserPlus, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText } from 'lucide-react'
+import { ArrowLeft, Save, Search, UserPlus, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X } from 'lucide-react'
 import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -160,8 +160,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const set = (field: string, value: string | boolean) =>
     setForm(prev => ({ ...prev, [field]: value }))
 
-  const toggle = (field: string) =>
-    setForm(prev => ({ ...prev, [field]: !prev[field as keyof typeof prev] }))
+  const toggle = (field: string) => {
+    const newVal = !(form[field as keyof typeof form])
+    setForm(prev => ({ ...prev, [field]: newVal }))
+    // Auto-Save für boolesche Felder bei bestehenden Nutzungen
+    if (isEdit) saveUsage.mutate({ id, [field]: newVal })
+  }
 
   const ToggleButton = ({ field, label }: { field: string; label: string }) => (
     <div className="flex items-center gap-3">
@@ -395,37 +399,51 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
             <div>
               <div className="flex items-center justify-between">
                 <Label>Einheit *</Label>
-                <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={onlyAvailableUnits}
-                    onChange={e => setOnlyAvailableUnits(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300"
-                  />
-                  Nur verfügbare Einheiten anzeigen
-                </label>
+                {!form.unit_id && (
+                  <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={onlyAvailableUnits}
+                      onChange={e => setOnlyAvailableUnits(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300"
+                    />
+                    Nur verfügbare Einheiten anzeigen
+                  </label>
+                )}
               </div>
               <div className="mt-1 space-y-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
-                    placeholder="Einheit suchen..."
-                    value={unitSearch}
-                    onChange={e => setUnitSearch(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-                {form.unit_id && (
-                  <button
-                    type="button"
-                    onClick={() => window.open(`/properties/units/${form.unit_id}/edit`, '_blank')}
-                    className="w-full text-left text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded transition-colors"
-                    title="Einheit in neuem Tab bearbeiten"
-                  >
-                    ✅ {getUnitName(form.unit_id)}
-                  </button>
+                {!form.unit_id && (
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      placeholder="Einheit suchen..."
+                      value={unitSearch}
+                      onChange={e => setUnitSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
                 )}
-                {unitSearch && (
+                {form.unit_id && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(`/properties/units/${form.unit_id}/edit`, '_blank')}
+                      className="flex-1 text-left text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded transition-colors"
+                      title="Einheit in neuem Tab bearbeiten"
+                    >
+                      ✅ {getUnitName(form.unit_id)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => set('unit_id', '')}
+                      className="text-gray-400 hover:text-red-500 transition-colors"
+                      title="Einheit entfernen"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+                {!form.unit_id && unitSearch && (
                   <div className="border rounded-md bg-white shadow-sm max-h-48 overflow-y-auto">
                     {filteredUnits.length === 0 && (
                       <div className="px-3 py-2 text-sm text-gray-400">
@@ -456,47 +474,61 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
             <div>
               <div className="flex items-center justify-between">
                 <Label>Nutzer (Kontakt)</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 h-7 text-xs"
-                  onClick={() => navigate('/contacts/new', {
-                    state: {
-                      returnTo: id ? `/properties/usages/${id}/edit` : '/properties/usages/new',
-                      returnState: {
-                        savedForm: form,
-                        ...(fromCalendar ? { from: 'calendar', calendarDate } : {}),
-                      },
-                    }
-                  })}
-                  title="Neuen Kontakt anlegen und zurückkehren"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Neuer Nutzer
-                </Button>
+                {!form.contact_id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 h-7 text-xs"
+                    onClick={() => navigate('/contacts/new', {
+                      state: {
+                        returnTo: id ? `/properties/usages/${id}/edit` : '/properties/usages/new',
+                        returnState: {
+                          savedForm: form,
+                          ...(fromCalendar ? { from: 'calendar', calendarDate } : {}),
+                        },
+                      }
+                    })}
+                    title="Neuen Kontakt anlegen und zurückkehren"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Neuer Nutzer
+                  </Button>
+                )}
               </div>
               <div className="mt-1 space-y-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
-                    placeholder="Kontakt suchen..."
-                    value={contactSearch}
-                    onChange={e => setContactSearch(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-                {form.contact_id && (
-                  <button
-                    type="button"
-                    onClick={() => window.open(`/contacts/${form.contact_id}/edit`, '_blank')}
-                    className="w-full text-left text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded transition-colors"
-                    title="Kontakt in neuem Tab bearbeiten"
-                  >
-                    ✅ {getContactName(form.contact_id)}
-                  </button>
+                {!form.contact_id && (
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      placeholder="Kontakt suchen..."
+                      value={contactSearch}
+                      onChange={e => setContactSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
                 )}
-                {contactSearch && (
+                {form.contact_id && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(`/contacts/${form.contact_id}/edit`, '_blank')}
+                      className="flex-1 text-left text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded transition-colors"
+                      title="Kontakt in neuem Tab bearbeiten"
+                    >
+                      ✅ {getContactName(form.contact_id)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => set('contact_id', '')}
+                      className="text-gray-400 hover:text-red-500 transition-colors"
+                      title="Kontakt entfernen"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+                {!form.contact_id && contactSearch && (
                   <div className="border rounded-md bg-white shadow-sm max-h-48 overflow-y-auto">
                     {filteredContacts.slice(0, 20).map(c => (
                       <button
@@ -579,7 +611,10 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
             <AngebotValidityGauge
               lastAngebotDate={lastAngebotDate}
               isFirmlyBooked={form.is_firmly_booked}
-              onToggleFirmlyBooked={val => set('is_firmly_booked', val)}
+              onToggleFirmlyBooked={val => {
+                set('is_firmly_booked', val)
+                if (isEdit) saveUsage.mutate({ id, is_firmly_booked: val })
+              }}
               disabled={isReadOnly}
             />
 
