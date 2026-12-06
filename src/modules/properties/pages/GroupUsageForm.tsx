@@ -350,9 +350,19 @@ export default function GroupUsageForm() {
   const selectedCount = unitPersons.size
 
   // Gesamtsummen über alle gewählten Einheiten
-  const totals = Array.from(unitPersons.values()).reduce(
-    (acc, p) => ({ adults: acc.adults + p.adults, children: acc.children + p.children, extraBeds: acc.extraBeds + p.extraBeds }),
-    { adults: 0, children: 0, extraBeds: 0 }
+  // Für Raumeinheiten (keine Betten) wird adults als "Nutzerzahl" gespeichert → getrennt ausweisen
+  const totals = Array.from(unitPersons.entries()).reduce(
+    (acc, [uid, p]) => {
+      const unit = (allUnits as any[]).find((u: any) => u.id === uid)
+      const hasBeds = (unit?.max_persons ?? 0) > 0
+      return {
+        adults: acc.adults + (hasBeds ? p.adults : 0),
+        children: acc.children + (hasBeds ? p.children : 0),
+        extraBeds: acc.extraBeds + p.extraBeds,
+        users: acc.users + (!hasBeds ? p.adults : 0),
+      }
+    },
+    { adults: 0, children: 0, extraBeds: 0, users: 0 }
   )
 
   // Stepper-Hilfsfunktion
@@ -784,7 +794,13 @@ export default function GroupUsageForm() {
                       <span className="text-indigo-700 font-medium">{totals.extraBeds}</span> Aufbettungen
                     </span>
                   )}
-                  {totals.adults === 0 && totals.children === 0 && totals.extraBeds === 0 && (
+                  {totals.users > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Users className="h-3 w-3 text-indigo-400" />
+                      <span className="text-indigo-700 font-medium">{totals.users}</span> Nutzer
+                    </span>
+                  )}
+                  {totals.adults === 0 && totals.children === 0 && totals.extraBeds === 0 && totals.users === 0 && (
                     <span className="text-gray-400">0 Personen</span>
                   )}
                 </div>
