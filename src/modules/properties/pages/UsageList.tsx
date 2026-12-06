@@ -454,6 +454,7 @@ export default function UsageList() {
                           {responsibleName && (
                             <span className="flex items-center gap-1 shrink-0 text-indigo-500">
                               <UserCog className="h-3 w-3" />
+                              <span className="text-gray-400">verantwortlich:</span>
                               {responsibleName}
                             </span>
                           )}
