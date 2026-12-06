@@ -107,6 +107,8 @@ export default function UsageList() {
     return daysAgo >= 14 ? 'red' : 'yellow'
   }
 
+  const groupById = new Map(groupUsagesData.map(g => [g.id, g]))
+
   const filtered = usages?.filter(u => {
     const contactName = u.contact
       ? u.contact.is_company
@@ -125,7 +127,15 @@ export default function UsageList() {
     if (filter === 'future') return getUsageState(u) === 'future'
     const anyColorActive = colorFilter.green || colorFilter.yellow || colorFilter.red
     if (anyColorActive) {
-      const c = getColor(u.is_firmly_booked, usageAngebotMap[u.id] ?? null)
+      // Bei Gastro-Event-Nutzungen die Farbe des Events verwenden
+      const groupId = (u as any).group_usage?.id
+      const lastAngebot = groupId
+        ? (groupAngebotMap[groupId] ?? null)
+        : (usageAngebotMap[u.id] ?? null)
+      const isFirmlyBooked = groupId
+        ? (groupById.get(groupId) as any)?.is_firmly_booked ?? u.is_firmly_booked
+        : u.is_firmly_booked
+      const c = getColor(isFirmlyBooked, lastAngebot)
       if (!colorFilter[c]) return false
     }
     return true
@@ -157,8 +167,6 @@ export default function UsageList() {
     firstUsage: typeof filtered[0]
   }
   type DisplayRow = RegularRow | GroupRow
-
-  const groupById = new Map(groupUsagesData.map(g => [g.id, g]))
 
   const displayRows: DisplayRow[] = []
   const seenGroups = new Set<string>()
