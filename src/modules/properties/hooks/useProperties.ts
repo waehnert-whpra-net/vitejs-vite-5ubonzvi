@@ -666,12 +666,12 @@ export function useAvailableUnits(dateFrom: string | null, dateTo: string | null
   return useQuery({
     queryKey: ['available_units', dateFrom, dateTo, excludeGroupId],
     queryFn: async () => {
-      // Alle aktiven Einheiten laden
+      // Alle aktiven Einheiten laden (inkl. Seminarräume etc. – bei GastroEvents soll
+      // is_rentable keine Rolle spielen, da jede aktive Einheit buchbar sein soll)
       const { data: units, error: unitError } = await supabase
         .from('property_units')
         .select('id, nr, name, short_code, color, max_persons, max_extra_beds, article_id, area:property_areas(id, name, color)')
         .eq('is_active', true)
-        .eq('is_rentable', true)
         .order('nr')
       if (unitError) throw unitError
 
