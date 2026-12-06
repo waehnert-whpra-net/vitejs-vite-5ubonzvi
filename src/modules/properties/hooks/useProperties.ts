@@ -526,7 +526,7 @@ export function useLastAngebotDates() {
       }
       return { usageAngebotMap, groupAngebotMap }
     },
-    staleTime: 60_000,
+    staleTime: 0,
   })
 }
 

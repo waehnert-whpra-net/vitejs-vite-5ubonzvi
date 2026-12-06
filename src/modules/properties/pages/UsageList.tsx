@@ -3,15 +3,63 @@ import { useNavigate } from 'react-router-dom'
 import {
   usePropertyUsages, useGroupUsages,
   useDeletePropertyUsage, useDeleteGroupUsage,
-  useLastAngebotDates, useSavePropertyUsage, useSaveGroupUsage,
+  useLastAngebotDates,
 } from '@/modules/properties/hooks/useProperties'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed } from 'lucide-react'
-import AngebotValidityGauge from '@/components/AngebotValidityGauge'
+import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2 } from 'lucide-react'
 
-// Farb-Stil je nach Angebots-Status (via style-Prop → kein CSS-Cascade-Problem mit bg-card)
+// ─── Kompakter Angebot-Status-Badge (für erste Zeile) ────────────────────────
+function AngebotBadge({ lastAngebotDate, isFirmlyBooked }: {
+  lastAngebotDate: string | null
+  isFirmlyBooked: boolean
+}) {
+  const VALIDITY_DAYS = 14
+  const dateStr = lastAngebotDate
+    ? new Date(lastAngebotDate).toLocaleDateString('de-DE')
+    : null
+
+  if (isFirmlyBooked) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-green-700 bg-green-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+        <CheckCircle2 className="h-3 w-3" />
+        fest gebucht
+      </span>
+    )
+  }
+
+  if (!lastAngebotDate) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+        <Calendar className="h-3 w-3" />
+        Kein Angebot
+      </span>
+    )
+  }
+
+  const daysAgo = Math.floor((Date.now() - new Date(lastAngebotDate).getTime()) / 86400000)
+  const isValid = daysAgo < VALIDITY_DAYS
+  const daysLeft = VALIDITY_DAYS - daysAgo
+
+  if (!isValid) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+        <Calendar className="h-3 w-3" />
+        Angebot vom {dateStr}, abgelaufen
+      </span>
+    )
+  }
+
+  return (
+    <span className="flex items-center gap-1 text-xs text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+      <Calendar className="h-3 w-3" />
+      Angebot vom {dateStr}, {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'} gültig
+    </span>
+  )
+}
+
+// Hintergrundfarbe via inline style (überschreibt zuverlässig bg-card)
 function getRowStyle(isFirmlyBooked: boolean, lastAngebotDate: string | null): React.CSSProperties {
   if (isFirmlyBooked) return { backgroundColor: 'rgb(240 253 244)' }  // green-50
   if (!lastAngebotDate) return { backgroundColor: 'rgb(254 242 242)' } // red-50
@@ -34,8 +82,6 @@ export default function UsageList() {
   const { data: groupUsagesData = [] } = useGroupUsages()
   const deleteUsage = useDeletePropertyUsage()
   const deleteGroup = useDeleteGroupUsage()
-  const saveUsage = useSavePropertyUsage()
-  const saveGroup = useSaveGroupUsage()
 
   const { data: angebotData } = useLastAngebotDates()
   const usageAngebotMap = angebotData?.usageAngebotMap ?? {}
@@ -81,7 +127,6 @@ export default function UsageList() {
     }
   }
 
-  // Gastro-Events zu einer Zeile pro Gruppe konsolidieren
   type RegularRow = { kind: 'regular'; usage: typeof filtered[0] }
   type GroupRow = {
     kind: 'group'
@@ -261,6 +306,7 @@ export default function UsageList() {
                         <UsersRound className="h-6 w-6 text-white" />
                       </div>
                       <div className="flex-1 min-w-0">
+                        {/* Erste Zeile: Name, Badges, Angebot-Info */}
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-gray-900">{groupName}</span>
                           <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
@@ -280,7 +326,9 @@ export default function UsageList() {
                             </a>
                           ))}
                           {getStatusBadge(firstUsage)}
+                          <AngebotBadge lastAngebotDate={groupLastAngebot} isFirmlyBooked={groupFirmlyBooked} />
                         </div>
+                        {/* Zweite Zeile: Datum, Personen, Notizen */}
                         <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
                           <span className="flex items-center gap-1 shrink-0">
                             <CalendarDays className="h-3 w-3" />
@@ -304,18 +352,8 @@ export default function UsageList() {
                             </span>
                           )}
                         </div>
-                        {/* Angebot-Gauge direkt in der Listenzeile */}
-                        <div className="mt-2">
-                          <AngebotValidityGauge
-                            lastAngebotDate={groupLastAngebot}
-                            isFirmlyBooked={groupFirmlyBooked}
-                            onToggleFirmlyBooked={val =>
-                              saveGroup.mutate({ id: groupId, is_firmly_booked: val })
-                            }
-                          />
-                        </div>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0 self-start">
+                      <div className="flex items-center gap-1 flex-shrink-0">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -358,6 +396,7 @@ export default function UsageList() {
                       <Users className="h-6 w-6 text-indigo-600" />
                     </div>
                     <div className="flex-1 min-w-0">
+                      {/* Erste Zeile: Name, Badges, Angebot-Info */}
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-gray-900">{getContactName(usage)}</span>
                         {usage.unit && (
@@ -371,7 +410,9 @@ export default function UsageList() {
                           </a>
                         )}
                         {getStatusBadge(usage)}
+                        <AngebotBadge lastAngebotDate={usageLastAngebot} isFirmlyBooked={usageFirmlyBooked} />
                       </div>
+                      {/* Zweite Zeile: Datum, Personen, Miete, Notizen */}
                       <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
                         <span className="flex items-center gap-1 shrink-0">
                           <CalendarDays className="h-3 w-3" />
@@ -400,18 +441,8 @@ export default function UsageList() {
                           </span>
                         )}
                       </div>
-                      {/* Angebot-Gauge direkt in der Listenzeile */}
-                      <div className="mt-2">
-                        <AngebotValidityGauge
-                          lastAngebotDate={usageLastAngebot}
-                          isFirmlyBooked={usageFirmlyBooked}
-                          onToggleFirmlyBooked={val =>
-                            saveUsage.mutate({ id: usage.id, is_firmly_booked: val })
-                          }
-                        />
-                      </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0 self-start">
+                    <div className="flex items-center gap-1 flex-shrink-0">
                       <Button
                         variant="ghost"
                         size="icon"
