@@ -19,6 +19,7 @@ import { useDocumentsByGroupUsage } from '@/modules/documents/hooks/useDocuments
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 import DateRangePicker from '@/components/DateRangePicker'
+import AngebotValidityGauge from '@/components/AngebotValidityGauge'
 
 type UnitPersons = { adults: number; children: number; extraBeds: number }
 
@@ -36,6 +37,12 @@ export default function GroupUsageForm() {
   const { data: existing } = useGroupUsage(id ?? '')
   const { data: allUnits = [] } = usePropertyUnits()
   const { data: linkedDocs = [] } = useDocumentsByGroupUsage(id ?? null)
+
+  // Letztes Angebot-Datum aus verknüpften Belegen ableiten
+  const lastAngebotDate = linkedDocs
+    .filter(d => d.document_type?.name?.toLowerCase().includes('angebot'))
+    .map(d => d.date)
+    .sort((a, b) => b.localeCompare(a))[0] ?? null
   const { data: contactResult } = useContacts('', 0, 200)
   const contacts = contactResult?.data ?? []
   const saveGroup = useSaveGroupUsage()
@@ -79,6 +86,7 @@ export default function GroupUsageForm() {
         date_to: '',
         notes: '',
         sharepoint_url: '',
+        is_firmly_booked: false,
       }
   )
 
@@ -105,6 +113,7 @@ export default function GroupUsageForm() {
         date_to: existing.date_to ?? '',
         notes: existing.notes ?? '',
         sharepoint_url: existing.sharepoint_url ?? '',
+        is_firmly_booked: existing.is_firmly_booked ?? false,
       })
       const map = new Map<string, UnitPersons>()
       for (const u of existing.usages ?? []) {
@@ -243,6 +252,7 @@ export default function GroupUsageForm() {
         date_to: form.date_to,
         notes: form.notes || null,
         sharepoint_url: form.sharepoint_url || null,
+        is_firmly_booked: form.is_firmly_booked ?? false,
       })
 
       const existingUsages = existing?.usages ?? []
@@ -340,6 +350,14 @@ export default function GroupUsageForm() {
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
+              {/* Angebots-Validität + fest gebucht */}
+              <AngebotValidityGauge
+                lastAngebotDate={lastAngebotDate}
+                isFirmlyBooked={form.is_firmly_booked ?? false}
+                onToggleFirmlyBooked={val => setForm((f: any) => ({ ...f, is_firmly_booked: val }))}
+                disabled={isReadOnly}
+              />
+
               <div>
                 <Label>Event-Name *</Label>
                 <Input

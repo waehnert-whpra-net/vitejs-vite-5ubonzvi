@@ -77,6 +77,7 @@ export type PropertyUsage = {
   adults_count: number
   extra_beds_count: number
   is_active: boolean
+  is_firmly_booked: boolean
   show_in_calendar: boolean
   calendar_comment: string | null
   link_url: string | null
@@ -304,6 +305,7 @@ export type GroupUsage = {
   sharepoint_url: string | null
   storage_path: string | null
   is_active: boolean
+  is_firmly_booked: boolean
   created_at: string
   contact?: {
     id: string
@@ -477,6 +479,55 @@ export function useCleanupOrphanedUsages() {
       queryClient.invalidateQueries({ queryKey: ['orphaned_usages'] })
       queryClient.invalidateQueries({ queryKey: ['available_units'] })
     }
+  })
+}
+
+// ─── Letztes Angebot je Nutzung ─────────────────────────────────────────────
+
+/**
+ * Lädt alle Angebot-Dokumente und gibt Maps zurück:
+ *   usageAngebotMap:  usageId → neuestes Angebot-Datum
+ *   groupAngebotMap:  groupUsageId → neuestes Angebot-Datum
+ */
+export function useLastAngebotDates() {
+  return useQuery({
+    queryKey: ['last_angebot_dates'],
+    queryFn: async () => {
+      // Schritt 1: Angebot-Typen laden
+      const { data: types, error: typeError } = await supabase
+        .from('document_types')
+        .select('id')
+        .ilike('name', '%angebot%')
+      if (typeError) throw typeError
+      const typeIds = (types ?? []).map((t: any) => t.id)
+      if (typeIds.length === 0) return { usageAngebotMap: {}, groupAngebotMap: {} }
+
+      // Schritt 2: Angebot-Dokumente mit Usage-Verknüpfung laden
+      const { data: docs, error } = await supabase
+        .from('documents')
+        .select('usage_id, group_usage_id, date')
+        .in('document_type_id', typeIds)
+        .or('usage_id.not.is.null,group_usage_id.not.is.null')
+      if (error) throw error
+
+      // Maps aufbauen: je ID das neueste Datum behalten
+      const usageAngebotMap: Record<string, string> = {}
+      const groupAngebotMap: Record<string, string> = {}
+      for (const doc of docs ?? []) {
+        if (doc.usage_id) {
+          if (!usageAngebotMap[doc.usage_id] || doc.date > usageAngebotMap[doc.usage_id]) {
+            usageAngebotMap[doc.usage_id] = doc.date
+          }
+        }
+        if (doc.group_usage_id) {
+          if (!groupAngebotMap[doc.group_usage_id] || doc.date > groupAngebotMap[doc.group_usage_id]) {
+            groupAngebotMap[doc.group_usage_id] = doc.date
+          }
+        }
+      }
+      return { usageAngebotMap, groupAngebotMap }
+    },
+    staleTime: 60_000,
   })
 }
 

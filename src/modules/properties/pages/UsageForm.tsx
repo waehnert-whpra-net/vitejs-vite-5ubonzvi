@@ -13,6 +13,7 @@ import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 import DateRangePicker from '@/components/DateRangePicker'
+import AngebotValidityGauge from '@/components/AngebotValidityGauge'
 
 // Nur http(s)-Links zulassen; fehlendes Schema (z. B. "drive.google.com/...") ergänzen
 function normalizeUrl(raw: string): string | null {
@@ -57,6 +58,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const baseFolder = appSettings?.default_documents_folder ?? ''
   const { data: linkedDocs = [] } = useDocumentsByUsage(id ?? '')
 
+  // Letztes Angebot-Datum aus verknüpften Belegen ableiten
+  const lastAngebotDate = linkedDocs
+    .filter(d => d.document_type?.name?.toLowerCase().includes('angebot'))
+    .map(d => d.date)
+    .sort((a, b) => b.localeCompare(a))[0] ?? null
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [contactSearch, setContactSearch] = useState('')
@@ -83,6 +90,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     children_count: string
     adults_count: string
     is_active: boolean
+    is_firmly_booked: boolean
     notes: string
     show_in_calendar: boolean
     calendar_comment: string
@@ -107,6 +115,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     children_count: '0',
     adults_count: '0',
     is_active: true,
+    is_firmly_booked: false,
     notes: '',
     show_in_calendar: true,
     calendar_comment: '',
@@ -139,6 +148,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       children_count: existing.children_count?.toString() ?? '0',
       adults_count: existing.adults_count?.toString() ?? '0',
       is_active: existing.is_active ?? true,
+      is_firmly_booked: existing.is_firmly_booked ?? false,
       notes: existing.notes ?? '',
       show_in_calendar: existing.show_in_calendar ?? true,
       calendar_comment: existing.calendar_comment ?? '',
@@ -324,6 +334,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         children_count: parseInt(form.children_count) || 0,
         adults_count: parseInt(form.adults_count) || 0,
         is_active: form.is_active,
+        is_firmly_booked: form.is_firmly_booked,
         notes: form.notes || null,
         show_in_calendar: form.show_in_calendar,
         calendar_comment: form.calendar_comment || null,
@@ -564,6 +575,14 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         <Card>
           <CardHeader><CardTitle className="text-lg">Zeitraum & Konditionen</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {/* Angebots-Validität + fest gebucht */}
+            <AngebotValidityGauge
+              lastAngebotDate={lastAngebotDate}
+              isFirmlyBooked={form.is_firmly_booked}
+              onToggleFirmlyBooked={val => set('is_firmly_booked', val)}
+              disabled={isReadOnly}
+            />
+
             <div className="pt-1">
               <ToggleButton field="is_unlimited" label="Unbefristet" />
             </div>
