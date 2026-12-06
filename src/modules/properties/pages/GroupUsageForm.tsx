@@ -274,6 +274,7 @@ export default function GroupUsageForm() {
             adults_count: persons.adults,
             children_count: persons.children,
             extra_beds_count: persons.extraBeds,
+            is_active: true,          // reaktivieren falls vorher deaktiviert
           } as any)
         } else {
           await saveUsage.mutateAsync({

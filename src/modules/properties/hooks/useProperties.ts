@@ -395,7 +395,11 @@ export function useGroupUsages() {
         .eq('is_active', true)
         .order('date_from', { ascending: false })
       if (error) throw error
-      return data as unknown as GroupUsage[]
+      // Nur aktive Einzelnutzungen berücksichtigen
+      return (data ?? []).map((g: any) => ({
+        ...g,
+        usages: (g.usages ?? []).filter((u: any) => u.is_active !== false),
+      })) as unknown as GroupUsage[]
     }
   })
 }
@@ -417,7 +421,11 @@ export function useGroupUsage(id: string) {
         .eq('id', id)
         .single()
       if (error) throw error
-      return data as unknown as GroupUsage
+      // Nur aktive Einzelnutzungen berücksichtigen
+      return {
+        ...data,
+        usages: ((data as any).usages ?? []).filter((u: any) => u.is_active !== false),
+      } as unknown as GroupUsage
     },
     enabled: !!id
   })

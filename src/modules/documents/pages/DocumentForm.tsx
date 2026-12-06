@@ -1002,18 +1002,26 @@ export default function DocumentForm() {
               {groupUsageId && linkedGroupUsage ? (
                 <div className="p-3 bg-purple-50 rounded-md text-sm space-y-1">
                   <div className="text-xs text-purple-500 font-medium uppercase tracking-wide">Gastro Event</div>
-                  <div className="font-medium text-gray-800">
-                    {(linkedGroupUsage as any).name ?? 'Event'}
-                  </div>
+                  <button
+                    className="font-medium text-gray-800 hover:text-purple-700 hover:underline text-left w-full"
+                    onClick={() => window.open(`/properties/group-usages/${groupUsageId}/edit`, '_blank')}
+                    title="In neuem Tab öffnen"
+                  >
+                    {(linkedGroupUsage as any).name ?? 'Event'} ↗
+                  </button>
                   <div className="text-gray-500 text-xs">
                     {fmtDate((linkedGroupUsage as any).date_from)} – {fmtDate((linkedGroupUsage as any).date_to)}
                   </div>
                 </div>
               ) : usageId && linkedUsage ? (
                 <div className="p-3 bg-gray-50 rounded-md text-sm space-y-1">
-                  <div className="font-medium text-gray-800">
-                    {usageLabel(linkedUsage as any)}
-                  </div>
+                  <button
+                    className="font-medium text-gray-800 hover:text-blue-700 hover:underline text-left w-full"
+                    onClick={() => window.open(`/properties/usages/${usageId}/edit`, '_blank')}
+                    title="In neuem Tab öffnen"
+                  >
+                    {usageLabel(linkedUsage as any)} ↗
+                  </button>
                   <div className="text-gray-500 text-xs">
                     {fmtDate(linkedUsage.date_from)} – {fmtDate(linkedUsage.date_to)}
                   </div>
