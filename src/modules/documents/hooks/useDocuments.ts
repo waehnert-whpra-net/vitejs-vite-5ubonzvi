@@ -1,6 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 
+async function getCurrentUserName(): Promise<string> {
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = await supabase
+    .from('user_profiles').select('first_name, last_name, display_name')
+    .eq('id', user?.id).maybeSingle()
+  return profile?.display_name
+    || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
+    || user?.email
+    || 'Unbekannt'
+}
+
 // ─── Typen ───────────────────────────────────────────────────────────────────
 
 export type DocumentType = {
@@ -34,6 +45,8 @@ export type Document = {
   is_active: boolean
   created_at: string
   updated_at: string
+  created_by_name?: string | null
+  updated_by_name?: string | null
   document_type?: DocumentType
   contact?: {
     id: string
@@ -176,7 +189,7 @@ export function useDocumentsByGroupUsage(groupUsageId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('documents')
-        .select('id, document_number, date, document_type:document_types(name, prefix)')
+        .select('id, document_number, date, created_by_name, document_type:document_types(name, prefix)')
         .eq('group_usage_id', groupUsageId!)
         // is_active kann null, true oder false sein; wir wollen alles außer explizit false
         .or('is_active.is.null,is_active.eq.true')
@@ -186,6 +199,7 @@ export function useDocumentsByGroupUsage(groupUsageId: string | null) {
         id: string
         document_number: string
         date: string
+        created_by_name?: string | null
         document_type: { name: string; prefix: string } | null
       }>
     },
@@ -199,7 +213,7 @@ export function useDocumentsByUsage(usageId: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('documents')
-        .select('id, document_number, date, document_type:document_types(name, prefix)')
+        .select('id, document_number, date, created_by_name, document_type:document_types(name, prefix)')
         .eq('usage_id', usageId)
         .or('is_active.is.null,is_active.eq.true')
         .order('date', { ascending: false })
@@ -208,6 +222,7 @@ export function useDocumentsByUsage(usageId: string) {
         id: string
         document_number: string
         date: string
+        created_by_name?: string | null
         document_type: { name: string; prefix: string } | null
       }>
     },
@@ -247,6 +262,7 @@ export function useCreateDocument() {
       const seq = String((existing?.length ?? 0) + 1).padStart(3, '0')
       const document_number = `${params.prefix}-${today}${seq}`
 
+      const userName = await getCurrentUserName()
       const { data, error } = await supabase
         .from('documents')
         .insert({
@@ -261,6 +277,8 @@ export function useCreateDocument() {
           service_to: params.service_to ?? null,
           notes: params.notes ?? null,
           klauseln_active: params.klauseln_active ?? false,
+          created_by_name: userName,
+          updated_by_name: userName,
         })
         .select('id')
         .single()
@@ -280,7 +298,8 @@ export function useUpdateDocument() {
   return useMutation({
     mutationFn: async (doc: Partial<Document> & { id: string }) => {
       const { items, document_type, contact, ...data } = doc as any
-      const { error } = await supabase.from('documents').update(data).eq('id', doc.id)
+      const userName = await getCurrentUserName()
+      const { error } = await supabase.from('documents').update({ ...data, updated_by_name: userName }).eq('id', doc.id)
       if (error) throw error
     },
     onSuccess: (_d, v) => {

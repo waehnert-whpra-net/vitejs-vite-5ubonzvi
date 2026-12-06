@@ -264,6 +264,18 @@ export default function UnitForm() {
         </div>
       )}
 
+      {/* Meta: erstellt/geändert durch */}
+      {isEdit && existing && (
+        <div className="flex justify-end gap-4 text-xs text-gray-400 mb-2 -mt-2">
+          {(existing as any).created_by_name && (
+            <span>erstellt von <span className="text-gray-600">{(existing as any).created_by_name}</span></span>
+          )}
+          {(existing as any).updated_by_name && (
+            <span>zuletzt geändert von <span className="text-gray-600">{(existing as any).updated_by_name}</span></span>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-6">
 
         {/* Basisdaten */}

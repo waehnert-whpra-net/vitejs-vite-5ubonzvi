@@ -1,6 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 
+/** Holt den Anzeigenamen des aktuell eingeloggten Benutzers */
+async function getCurrentUserName(): Promise<string> {
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = await supabase
+    .from('user_profiles').select('first_name, last_name, display_name')
+    .eq('id', user?.id).maybeSingle()
+  return profile?.display_name
+    || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
+    || user?.email
+    || 'Unbekannt'
+}
+
 export type PropertyArea = {
   id: string
   nr: number
@@ -48,6 +60,10 @@ export type PropertyUnit = {
   extra_beds_couch: number | null
   magic_plan: string | null
   floor_plan: string | null
+  created_at?: string
+  updated_at?: string
+  created_by_name?: string | null
+  updated_by_name?: string | null
   notes: string | null
   document_folder: string | null
   rechnungstext: string | null
@@ -83,6 +99,10 @@ export type PropertyUsage = {
   link_url: string | null
   link_label: string | null
   notes: string | null
+  created_at?: string
+  updated_at?: string
+  created_by_name?: string | null
+  updated_by_name?: string | null
   unit?: PropertyUnit
   contact?: {
     id: string
@@ -191,12 +211,13 @@ export function useSavePropertyUnit() {
   return useMutation({
     mutationFn: async (unit: Partial<PropertyUnit> & { id?: string }) => {
       const { area, ...data } = unit as any
+      const userName = await getCurrentUserName()
       if (data.id) {
         const { error } = await supabase
-          .from('property_units').update(data).eq('id', data.id)
+          .from('property_units').update({ ...data, updated_by_name: userName, updated_at: new Date().toISOString() }).eq('id', data.id)
         if (error) throw error
       } else {
-        const { error } = await supabase.from('property_units').insert(data)
+        const { error } = await supabase.from('property_units').insert({ ...data, created_by_name: userName, updated_by_name: userName })
         if (error) throw error
       }
     },
@@ -263,12 +284,13 @@ export function useSavePropertyUsage() {
   return useMutation({
     mutationFn: async (usage: Partial<PropertyUsage> & { id?: string }) => {
       const { unit, contact, ...data } = usage as any
+      const userName = await getCurrentUserName()
       if (data.id) {
         const { error } = await supabase
-          .from('property_usages').update(data).eq('id', data.id)
+          .from('property_usages').update({ ...data, updated_by_name: userName, updated_at: new Date().toISOString() }).eq('id', data.id)
         if (error) throw error
       } else {
-        const { error } = await supabase.from('property_usages').insert(data)
+        const { error } = await supabase.from('property_usages').insert({ ...data, created_by_name: userName, updated_by_name: userName })
         if (error) throw error
       }
     },
@@ -307,6 +329,9 @@ export type GroupUsage = {
   is_active: boolean
   is_firmly_booked: boolean
   created_at: string
+  updated_at?: string
+  created_by_name?: string | null
+  updated_by_name?: string | null
   contact?: {
     id: string
     first_name: string | null
@@ -367,14 +392,15 @@ export function useSaveGroupUsage() {
   return useMutation({
     mutationFn: async (group: Partial<GroupUsage> & { id?: string }) => {
       const { contact, usages, ...data } = group as any
+      const userName = await getCurrentUserName()
       if (data.id) {
         const { error } = await supabase
-          .from('group_usages').update(data).eq('id', data.id)
+          .from('group_usages').update({ ...data, updated_by_name: userName, updated_at: new Date().toISOString() }).eq('id', data.id)
         if (error) throw error
         return data.id as string
       } else {
         const { data: inserted, error } = await supabase
-          .from('group_usages').insert(data).select('id').single()
+          .from('group_usages').insert({ ...data, created_by_name: userName, updated_by_name: userName }).select('id').single()
         if (error) throw error
         return inserted.id as string
       }

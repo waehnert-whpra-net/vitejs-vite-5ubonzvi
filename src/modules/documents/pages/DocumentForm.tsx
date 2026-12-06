@@ -85,6 +85,7 @@ export default function DocumentForm() {
     group_usage_id?: string
     document_type_id?: string
     initial_items?: InitialItem[]
+    returnTo?: string
   } | null
 
   function substitutePlaceholders(template: string, unit: {
@@ -552,7 +553,7 @@ export default function DocumentForm() {
     <div className="p-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/documents')}>
+        <Button variant="ghost" size="icon" onClick={() => navigate(prefill?.returnTo ?? '/documents')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
@@ -926,6 +927,27 @@ export default function DocumentForm() {
 
         {/* Rechte Spalte */}
         <div className="flex flex-col gap-4">
+
+          {/* Erstellt/Geändert Meta */}
+          {isEdit && existing && ((existing as any).created_by_name || (existing as any).updated_by_name) && (
+            <Card className="border-gray-100 bg-gray-50">
+              <CardContent className="py-3 px-4">
+                <div className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1.5">Erstellt / Geändert</div>
+                <div className="space-y-1">
+                  {(existing as any).created_by_name && (
+                    <div className="text-xs text-gray-500">
+                      erstellt von <span className="text-gray-700 font-medium">{(existing as any).created_by_name}</span>
+                    </div>
+                  )}
+                  {(existing as any).updated_by_name && (
+                    <div className="text-xs text-gray-500">
+                      zuletzt geändert von <span className="text-gray-700 font-medium">{(existing as any).updated_by_name}</span>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Empfänger */}
           <Card>

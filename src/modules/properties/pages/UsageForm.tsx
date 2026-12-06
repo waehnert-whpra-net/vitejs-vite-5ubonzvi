@@ -389,6 +389,18 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         </div>
       )}
 
+      {/* Meta: erstellt/geändert durch */}
+      {isEdit && existing && (
+        <div className="flex justify-end gap-4 text-xs text-gray-400 mb-2 -mt-2">
+          {(existing as any).created_by_name && (
+            <span>erstellt von <span className="text-gray-600">{(existing as any).created_by_name}</span></span>
+          )}
+          {(existing as any).updated_by_name && (
+            <span>zuletzt geändert von <span className="text-gray-600">{(existing as any).updated_by_name}</span></span>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-6">
 
         {/* Einheit & Nutzer */}
@@ -881,6 +893,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                         service_from: form.date_from || undefined,
                         service_to: form.date_to || undefined,
                         initial_items: initialItems,
+                        returnTo: id ? `/properties/usages/${id}/edit` : undefined,
                       }
                     })
                   }}
@@ -913,6 +926,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                           <span className="text-gray-500">
                             vom {new Date(doc.date).toLocaleDateString('de-DE')}
                           </span>
+                          {doc.created_by_name && (
+                            <span className="text-gray-400 text-xs ml-1">· {doc.created_by_name}</span>
+                          )}
                         </span>
                       </a>
                     </li>
