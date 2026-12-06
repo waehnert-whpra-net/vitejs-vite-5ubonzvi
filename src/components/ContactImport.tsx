@@ -63,8 +63,7 @@ function rowToContact(row: Record<string, string>) {
     legal_form: pick(row, 'rechtsform', 'legal_form'),
     register_info: pick(row, 'registereintrag', 'register_info'),
 
-    // Funktion / Personalnummer
-    position: pick(row, 'funktion', 'position'),
+    // Personalnummer
     department: pick(row, 'abteilung', 'department'),
     employee_number: pick(row, 'pers.-nr.', 'pers_nr', 'personalnummer', 'employee_number'),
 
@@ -293,7 +292,7 @@ export default function ContactImport({ onClose, onSuccess }: Props) {
           <div className="bg-blue-50 border border-blue-200 rounded-md p-3 text-sm text-blue-800">
             <p className="font-semibold mb-1">CSV Format (Semikolon-getrennt, UTF-8):</p>
             <p className="font-mono text-xs break-all">
-              is_company;salutation;title;first_name;last_name;company_name;legal_form;register_info;position;department;employee_number;email_main;phone_main;mobile_main;website;birthday;tax_number;vat_id;customer_number;supplier_number;notes;tags;visibility;address_type;street;street_number;address_extra;postal_code;city;state;country
+              is_company;salutation;title;first_name;last_name;company_name;legal_form;register_info;department;employee_number;email_main;phone_main;mobile_main;website;birthday;tax_number;vat_id;customer_number;supplier_number;notes;tags;visibility;address_type;street;street_number;address_extra;postal_code;city;state;country
             </p>
             <p className="mt-1 text-xs">
               Auch ältere Spaltennamen (vorname, nachname, firma, telefon, plz, ort, ...) werden weiterhin erkannt.

@@ -11,7 +11,6 @@ export type Contact = {
   company_name: string | null
   legal_form: string | null
   register_info: string | null
-  position: string | null
   department: string | null
   employee_number: string | null
   email_main: string | null

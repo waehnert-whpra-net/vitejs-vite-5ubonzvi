@@ -42,7 +42,6 @@ type ContactPerson = {
   title: string
   first_name: string
   last_name: string
-  position: string
   email: string
   phone: string
   mobile: string
@@ -93,7 +92,6 @@ const emptyContactPerson = (): ContactPerson => ({
   title: '',
   first_name: '',
   last_name: '',
-  position: '',
   email: '',
   phone: '',
   mobile: '',
@@ -149,7 +147,6 @@ export default function ContactForm() {
     legal_form: '',
     register_info: '',
     department: '',
-    position: '',
     email_main: '',
     phone_main: '',
     mobile_main: '',
@@ -187,7 +184,6 @@ export default function ContactForm() {
       legal_form: existingContact.legal_form ?? '',
       register_info: existingContact.register_info ?? '',
       department: existingContact.department ?? '',
-      position: existingContact.position ?? '',
       email_main: existingContact.email_main ?? '',
       phone_main: existingContact.phone_main ?? '',
       mobile_main: existingContact.mobile_main ?? '',
@@ -239,7 +235,6 @@ export default function ContactForm() {
           title: r.related.title ?? '',
           first_name: r.related.first_name ?? '',
           last_name: r.related.last_name ?? '',
-          position: r.related.position ?? '',
           email: r.related.email_main ?? '',
           phone: r.related.phone_main ?? '',
           mobile: r.related.mobile_main ?? '',
@@ -323,7 +318,6 @@ export default function ContactForm() {
         legal_form: form.legal_form || null,
         register_info: form.register_info || null,
         department: form.department || null,
-        position: form.position || null,
         email_main: form.email_main || null,
         phone_main: form.phone_main || null,
         mobile_main: form.mobile_main || null,
@@ -428,7 +422,6 @@ export default function ContactForm() {
               title: person.title || null,
               first_name: person.first_name || null,
               last_name: person.last_name,
-              position: person.position || null,
               email_main: person.email || null,
               phone_main: person.phone || null,
               mobile_main: person.mobile || null,
@@ -624,25 +617,14 @@ export default function ContactForm() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Name Inhaber/Organ</Label>
-                  <Input
-                    className="mt-1"
-                    placeholder="z.B. Geschäftsführer, Vorstand"
-                    value={form.position}
-                    onChange={e => set('position', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label>Abteilung</Label>
-                  <Input
-                    className="mt-1"
-                    placeholder="Abteilung"
-                    value={form.department}
-                    onChange={e => set('department', e.target.value)}
-                  />
-                </div>
+              <div>
+                <Label>Abteilung</Label>
+                <Input
+                  className="mt-1"
+                  placeholder="Abteilung"
+                  value={form.department}
+                  onChange={e => set('department', e.target.value)}
+                />
               </div>
 
               <div>
@@ -920,15 +902,6 @@ export default function ContactForm() {
                         placeholder="Dr., Prof."
                         value={person.title}
                         onChange={e => setContactPerson(i, 'title', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Position</Label>
-                      <Input
-                        className="mt-1 h-9"
-                        placeholder="z.B. Einkauf"
-                        value={person.position}
-                        onChange={e => setContactPerson(i, 'position', e.target.value)}
                       />
                     </div>
                   </div>

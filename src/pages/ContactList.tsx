@@ -190,9 +190,6 @@ export default function ContactList() {
                         </Badge>
                       )}
                     </div>
-                    {contact.position && (
-                      <p className="text-sm text-gray-500 truncate">{contact.position}</p>
-                    )}
                     <div className="flex items-center gap-4 mt-1">
                       {contact.email_main && (
                         <span className="flex items-center gap-1 text-xs text-gray-400">
