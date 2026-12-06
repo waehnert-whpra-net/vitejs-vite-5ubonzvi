@@ -417,6 +417,7 @@ export default function GroupUsageForm() {
                 <Label className="flex items-center gap-1.5">
                   <UserCog className="h-3.5 w-3.5 text-gray-400" />
                   Verantwortlicher
+                  <span className="text-xs font-normal text-gray-400 ml-1">(Mitarbeiter)</span>
                 </Label>
                 {responsibleContactId && responsibleName ? (
                   <div className="mt-1 flex items-center gap-2">
@@ -444,7 +445,6 @@ export default function GroupUsageForm() {
                     {employees.map(e => (
                       <option key={e.id} value={e.id}>
                         {[e.first_name, e.last_name].filter(Boolean).join(' ')}
-                        {e.position ? ` · ${e.position}` : ''}
                       </option>
                     ))}
                   </select>
