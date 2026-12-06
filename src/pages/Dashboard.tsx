@@ -46,7 +46,7 @@ const ACCOUNTING_ITEMS = [
 
 // ── Kontaktarten-Dialog ───────────────────────────────────────────────────────
 function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { data: types = [], isLoading } = useContactTypes()
+  const { data: types = [], isLoading, error: loadError } = useContactTypes()
   const createType = useCreateContactType()
   const updateType = useUpdateContactType()
   const deleteType = useDeleteContactType()
@@ -116,6 +116,11 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
         <div className="space-y-2 mt-2 max-h-[60vh] overflow-y-auto pr-1">
           {isLoading && (
             <p className="text-sm text-gray-400 py-4 text-center">Lädt…</p>
+          )}
+          {loadError && (
+            <p className="text-xs text-red-600 py-2">
+              Fehler beim Laden: {(loadError as any)?.message ?? String(loadError)}
+            </p>
           )}
 
           {/* Bestehende Typen */}
