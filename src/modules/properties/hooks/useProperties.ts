@@ -681,9 +681,10 @@ export function useAvailableUnits(dateFrom: string | null, dateTo: string | null
         .select('unit_id')
         .eq('is_active', true)
         .not('unit_id', 'is', null)
-        // Überlappung: Buchung beginnt vor unserem Ende UND endet nach unserem Beginn (AND, nicht OR!)
+        // Buchung beginnt vor unserem Ende …
         .lte('date_from', dateTo)
-        .gte('date_to', dateFrom)
+        // … UND endet nach unserem Beginn — oder ist dauerhaft (date_to = NULL = unbegrenzt)
+        .or(`date_to.is.null,date_to.gte.${dateFrom}`)
       if (excludeGroupId) {
         // NULL-Werte (eigenständige Buchungen) MÜSSEN als belegt zählen → OR-Bedingung notwendig
         usageQuery = usageQuery.or(`group_usage_id.is.null,group_usage_id.neq.${excludeGroupId}`)
