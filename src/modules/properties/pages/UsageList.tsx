@@ -168,40 +168,72 @@ export default function UsageList() {
   }
   type DisplayRow = RegularRow | GroupRow
 
+  // Gastro-Events direkt aus groupUsagesData aufbauen (nicht nur über Sub-Nutzungen),
+  // damit auch Events ohne Einzel-Nutzungen oder mit unterschiedlichen Zuständen erscheinen.
+  // Gleiche Filter wie für Einzel-Nutzungen anwenden.
+  const filteredGroupUsages = groupUsagesData.filter(g => {
+    const matchesSearch = !search || (
+      (g.name?.toLowerCase().includes(search.toLowerCase())) ||
+      ((g.contact as any)?.company_name?.toLowerCase().includes(search.toLowerCase())) ||
+      ([(g.contact as any)?.first_name, (g.contact as any)?.last_name].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()))
+    )
+    if (!matchesSearch) return false
+    if (filter === 'current') return getUsageState(g) === 'current'
+    if (filter === 'future') return getUsageState(g) === 'future'
+    const anyColorActive = colorFilter.green || colorFilter.yellow || colorFilter.red
+    if (anyColorActive) {
+      const c = getColor((g as any).is_firmly_booked ?? false, groupAngebotMap[g.id] ?? null)
+      if (!colorFilter[c]) return false
+    }
+    return true
+  })
+
   const displayRows: DisplayRow[] = []
   const seenGroups = new Set<string>()
+
+  // Alle gefilterten Gastro-Events hinzufügen
+  for (const group of filteredGroupUsages) {
+    seenGroups.add(group.id)
+    const allUsages = (group as any).usages ?? []
+    const totals = allUsages.reduce(
+      (acc: any, u: any) => ({
+        adults: acc.adults + (u.adults_count ?? 0),
+        children: acc.children + (u.children_count ?? 0),
+        extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
+      }),
+      { adults: 0, children: 0, extraBeds: 0 }
+    )
+    displayRows.push({
+      kind: 'group',
+      groupId: group.id,
+      groupName: group.name,
+      groupNotes: (group as any).notes ?? null,
+      contact: (group as any).contact ?? null,
+      date_from: group.date_from,
+      date_to: group.date_to,
+      usages: allUsages,
+      totals,
+      firstUsage: allUsages[0] ?? null,
+    } as any)
+  }
+
+  // Dann alle gefilterten Einzel-Nutzungen (ohne Gastro-Event-Zugehörigkeit)
   for (const usage of filtered) {
     const gu = (usage as any).group_usage
-    if (gu) {
-      if (!seenGroups.has(gu.id)) {
-        seenGroups.add(gu.id)
-        const fullGroup = groupById.get(gu.id)
-        const allUsages = fullGroup?.usages ?? [usage]
-        const totals = allUsages.reduce(
-          (acc, u) => ({
-            adults: acc.adults + (u.adults_count ?? 0),
-            children: acc.children + (u.children_count ?? 0),
-            extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
-          }),
-          { adults: 0, children: 0, extraBeds: 0 }
-        )
-        displayRows.push({
-          kind: 'group',
-          groupId: gu.id,
-          groupName: gu.name,
-          groupNotes: gu.notes ?? null,
-          contact: usage.contact,
-          date_from: usage.date_from,
-          date_to: usage.date_to,
-          usages: allUsages as any,
-          totals,
-          firstUsage: usage,
-        })
-      }
-    } else {
+    if (!gu) {
       displayRows.push({ kind: 'regular', usage })
     }
   }
+
+  // Sortieren: nach date_from absteigend (neueste oben)
+  displayRows.sort((a, b) => {
+    const da = a.kind === 'group' ? a.date_from : a.usage.date_from
+    const db = b.kind === 'group' ? b.date_from : b.usage.date_from
+    if (!da && !db) return 0
+    if (!da) return 1
+    if (!db) return -1
+    return db.localeCompare(da)
+  })
 
   const formatDate = (date: string | null) =>
     date ? new Date(date).toLocaleDateString('de-DE') : '–'
