@@ -144,7 +144,8 @@ export default function CreateDocumentDialog({ unit, onClose }: Props) {
 
       const creatorName = profile?.display_name
         || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
-        || user?.email
+        || user?.user_metadata?.full_name
+        || user?.user_metadata?.name
         || 'FLOX'
 
       const outputFileName = fileName.endsWith('.docx') ? fileName : `${fileName}.docx`

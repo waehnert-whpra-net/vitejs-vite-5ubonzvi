@@ -186,7 +186,9 @@ export default function TransactionsPage() {
         .eq('id', user?.id).maybeSingle()
       const creatorName = profile?.display_name
         || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
-        || user?.email || 'FLOX'
+        || user?.user_metadata?.full_name
+        || user?.user_metadata?.name
+        || 'FLOX'
 
       const amount = parseFloat(newForm.amount.replace(',', '.'))
       const dedup_hash = await buildDedupHash(
@@ -331,7 +333,9 @@ export default function TransactionsPage() {
         .eq('id', user?.id).maybeSingle()
       const creatorName = profile?.display_name
         || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
-        || user?.email || 'FLOX'
+        || user?.user_metadata?.full_name
+        || user?.user_metadata?.name
+        || 'FLOX'
       const { data: newBs, error } = await supabase
         .from('buchungssaetze')
         .insert({
