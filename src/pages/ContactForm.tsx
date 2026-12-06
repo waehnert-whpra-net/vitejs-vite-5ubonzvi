@@ -113,6 +113,8 @@ export default function ContactForm() {
   // returnTo: Wenn aus UsageForm/GroupUsageForm aufgerufen → nach Speichern zurück
   const returnTo: string | undefined = location.state?.returnTo
   const returnState: any = location.state?.returnState
+  // defaultContactType: 'Mieter' wenn aus Nutzung/Einheit, 'Sonstige' sonst
+  const defaultContactType: string = location.state?.defaultContactType ?? 'Sonstige'
 
   const { data: existingContact } = useContact(id ?? '')
   const { data: contactTypes } = useContactTypes()
@@ -160,6 +162,15 @@ export default function ContactForm() {
     birthday: '',
     notes: '',
   })
+
+  // Standardtyp bei Neuanlage vorbelegen (sobald contactTypes geladen)
+  useEffect(() => {
+    if (isEdit || !contactTypes || contactTypes.length === 0) return
+    if (selectedTypes.length > 0) return // schon gesetzt (z. B. durch vorigen Render)
+    const match = contactTypes.find(t => t.name === defaultContactType)
+      ?? contactTypes.find(t => t.name === 'Sonstige')
+    if (match) setSelectedTypes([match.id])
+  }, [contactTypes, isEdit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bestehenden Kontakt laden
   useEffect(() => {

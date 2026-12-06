@@ -499,6 +499,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                           savedForm: form,
                           ...(fromCalendar ? { from: 'calendar', calendarDate } : {}),
                         },
+                        defaultContactType: 'Mieter',
                       }
                     })}
                     title="Neuen Kontakt anlegen und zurückkehren"

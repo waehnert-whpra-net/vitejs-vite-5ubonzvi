@@ -479,6 +479,7 @@ export default function GroupUsageForm() {
                             savedForm: form,
                             savedUnitPersons: Array.from(unitPersons.entries()),
                           },
+                          defaultContactType: 'Mieter',
                         }
                       })}
                     >

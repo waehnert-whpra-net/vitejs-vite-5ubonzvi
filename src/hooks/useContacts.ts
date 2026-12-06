@@ -130,17 +130,37 @@ export function useContact(id: string) {
   })
 }
 
-/** Liefert alle aktiven Kontakte mit Mitarbeiternummer (= interne Mitarbeiter) */
+/** Liefert alle aktiven Kontakte mit dem Kontakttyp "Mitarbeiter" */
 export function useEmployeeContacts() {
   return useQuery({
     queryKey: ['contacts_employees'],
     queryFn: async () => {
+      // Schritt 1: ID des Typs "Mitarbeiter" holen
+      const { data: typeData } = await supabase
+        .from('contact_types')
+        .select('id')
+        .ilike('name', 'Mitarbeiter')
+        .maybeSingle()
+
+      if (!typeData) {
+        // Fallback: employee_number wenn Typ nicht in DB vorhanden
+        const { data, error } = await supabase
+          .from('contacts')
+          .select('id, first_name, last_name, position, employee_number')
+          .eq('is_active', true)
+          .not('employee_number', 'is', null)
+          .neq('employee_number', '')
+          .order('last_name', { ascending: true })
+        if (error) throw error
+        return (data ?? []) as { id: string; first_name: string | null; last_name: string | null; position: string | null; employee_number: string | null }[]
+      }
+
+      // Schritt 2: Kontakte mit diesem Typ laden
       const { data, error } = await supabase
         .from('contacts')
-        .select('id, first_name, last_name, position, employee_number')
+        .select('id, first_name, last_name, position, employee_number, contact_type_assignments!inner(contact_type_id)')
         .eq('is_active', true)
-        .not('employee_number', 'is', null)
-        .neq('employee_number', '')
+        .eq('contact_type_assignments.contact_type_id', typeData.id)
         .order('last_name', { ascending: true })
       if (error) throw error
       return (data ?? []) as { id: string; first_name: string | null; last_name: string | null; position: string | null; employee_number: string | null }[]
