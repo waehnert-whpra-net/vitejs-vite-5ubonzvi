@@ -224,8 +224,19 @@ export default function GroupUsageForm() {
 
   // Einheiten: ausgewählte zuerst, dann nach Suchbegriff gefiltert
   const sortedUnits = (units: any[]) => {
-    const selected = units.filter(u => unitPersons.has(u.id))
-    const rest = units.filter(u => !unitPersons.has(u.id))
+    // Bereits ausgewählte Einheiten sollen immer sichtbar sein – auch wenn sie
+    // aus useAvailableUnits gefiltert wurden (z.B. is_rentable=false oder is_active=false).
+    // → Fehlende aus allUnits ergänzen.
+    const unitIds = new Set(units.map((u: any) => u.id))
+    const missingSelected = Array.from(unitPersons.keys())
+      .filter(uid => !unitIds.has(uid))
+      .map(uid => (allUnits as any[]).find((u: any) => u.id === uid))
+      .filter(Boolean)
+      .map((u: any) => ({ ...u, is_available: true }))
+    const allVisible = [...units, ...missingSelected]
+
+    const selected = allVisible.filter(u => unitPersons.has(u.id))
+    const rest = allVisible.filter(u => !unitPersons.has(u.id))
     const search = unitSearch.toLowerCase()
     const filter = (list: any[]) => !search
       ? list
