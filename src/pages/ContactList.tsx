@@ -183,6 +183,15 @@ export default function ContactList() {
                       <span className="font-semibold text-gray-900 truncate">
                         {getDisplayName(contact)}
                       </span>
+                      {contact.contact_type_assignments?.map(a => (
+                        <Badge
+                          key={a.contact_types.id}
+                          style={{ backgroundColor: a.contact_types.color ?? '#6b7280' }}
+                          className="text-white border-0 text-xs"
+                        >
+                          {a.contact_types.name}
+                        </Badge>
+                      ))}
                       {/* Interner Kontakt Badge */}
                       {contact.visibility === 'internal' && (
                         <Badge className="bg-orange-500 text-white border-0 text-xs">
