@@ -3,7 +3,7 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
-import { usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsages, useGroupUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useIsAdmin } from '@/hooks/usePermissions'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -17,24 +17,37 @@ function getTextColor(hex: string): string {
   const r = parseInt(clean.substring(0, 2), 16)
   const g = parseInt(clean.substring(2, 4), 16)
   const b = parseInt(clean.substring(4, 6), 16)
-  // relative Luminanz (WCAG-Näherung)
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
   return luminance > 0.6 ? '#1f2937' : '#ffffff'
+}
+
+function addOneDay(dateStr: string): string {
+  const d = new Date(dateStr)
+  d.setDate(d.getDate() + 1)
+  return d.toISOString().split('T')[0]
 }
 
 export default function CalendarView() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
-  const { data: usages, isLoading } = usePropertyUsages()
+  const { data: usages, isLoading: usagesLoading } = usePropertyUsages()
+  const { data: groupUsages, isLoading: groupLoading } = useGroupUsages()
   const saveUsage = useSavePropertyUsage()
   const calendarRef = useRef<FullCalendar>(null)
   const [view, setView] = useState('dayGridMonth')
   const location = useLocation()
   const initialDate = location.state?.calendarDate ?? undefined
 
-  // Nutzungen in FullCalendar Events umwandeln
-  const events = usages
-    ?.filter(u => u.show_in_calendar && u.date_from)
+  const isLoading = usagesLoading || groupLoading
+
+  // IDs der Einzel-Nutzungen, die zu einem aktiven Gastroevent gehören → werden ausgeblendet
+  const groupUsageChildIds = new Set<string>(
+    (groupUsages ?? []).flatMap(g => (g.usages ?? []).map(u => u.id))
+  )
+
+  // ── Einzel-Nutzungen (ohne Gastroevent-Kinder) ──────────────────────────────
+  const individualEvents = (usages ?? [])
+    .filter(u => u.show_in_calendar && u.date_from && !groupUsageChildIds.has(u.id))
     .map(u => {
       const contactName = u.contact
         ? u.contact.is_company
@@ -46,24 +59,17 @@ export default function CalendarView() {
       const color = (u.unit as any)?.color ?? '#3b82f6'
       const textColor = getTextColor(color)
 
-      // Endatum: FullCalendar braucht exklusives Enddatum
-      let endDate = u.date_to
-      if (endDate) {
-        const d = new Date(endDate)
-        d.setDate(d.getDate() + 1)
-        endDate = d.toISOString().split('T')[0]
-      }
-
       return {
-        id: u.id,
+        id: `usage-${u.id}`,
         title: [unitName, contactName].filter(Boolean).join(' · '),
         start: u.date_from!,
-        end: endDate ?? undefined,
+        end: u.date_to ? addOneDay(u.date_to) : undefined,
         allDay: true,
         backgroundColor: color,
         borderColor: color,
         textColor,
         extendedProps: {
+          isGroup: false,
           unitName,
           contactName,
           notes: u.notes,
@@ -73,74 +79,132 @@ export default function CalendarView() {
           textColor,
         }
       }
-    }) ?? []
-
-  // Drag & Drop Handler
-  const handleEventDrop = async (info: any) => {
-    if (!isAdmin) return
-
-    const { event } = info
-    const newStart = event.startStr
-    const newEnd = event.endStr
-      ? new Date(new Date(event.endStr).setDate(new Date(event.endStr).getDate() - 1))
-          .toISOString().split('T')[0]
-      : null
-
-    try {
-      await saveUsage.mutateAsync({
-        id: event.id,
-        date_from: newStart,
-        date_to: newEnd,
-      })
-    } catch {
-      info.revert()
-    }
-  }
-
-  // Resize Handler (Termin verlängern/verkürzen)
-  const handleEventResize = async (info: any) => {
-    if (!isAdmin) return
-
-    const { event } = info
-    const newStart = event.startStr
-    const newEnd = event.endStr
-      ? new Date(new Date(event.endStr).setDate(new Date(event.endStr).getDate() - 1))
-          .toISOString().split('T')[0]
-      : null
-
-    try {
-      await saveUsage.mutateAsync({
-        id: event.id,
-        date_from: newStart,
-        date_to: newEnd,
-      })
-    } catch {
-      info.revert()
-    }
-  }
-
-  // Klick auf Event
-  const handleEventClick = (info: any) => {
-  const usageId = info.event.extendedProps.usageId
-  if (isAdmin) {
-    const currentDate = calendarRef.current?.getApi().getDate().toISOString()
-    navigate(`/properties/usages/${usageId}/edit`, {
-      state: { from: 'calendar', calendarDate: currentDate }
     })
-  }
-}
 
-  // Tooltip Inhalt
+  // ── Gastroevent-Events (ein Event pro Gruppe) ────────────────────────────────
+  const groupEvents = (groupUsages ?? [])
+    .filter(g => {
+      // Nur anzeigen wenn mindestens eine Einzel-Nutzung show_in_calendar hat
+      // UND das Gruppe hat ein Datum
+      const hasCalendarUsage = (g.usages ?? []).some(u => u.show_in_calendar)
+      return hasCalendarUsage && g.date_from
+    })
+    .map(g => {
+      const contactName = g.contact
+        ? g.contact.is_company
+          ? g.contact.company_name ?? ''
+          : [g.contact.first_name, g.contact.last_name].filter(Boolean).join(' ')
+        : ''
+
+      // Farbe: erste Einheit mit Farbe nehmen, sonst dunkelblau
+      const firstColor = (g.usages ?? [])
+        .map(u => (u.unit as any)?.color)
+        .find((c): c is string => !!c) ?? '#1e40af'
+      const textColor = getTextColor(firstColor)
+
+      const title = [g.name ?? 'Gastroevent', contactName].filter(Boolean).join(' · ')
+
+      return {
+        id: `group-${g.id}`,
+        title,
+        start: g.date_from!,
+        end: g.date_to ? addOneDay(g.date_to) : undefined,
+        allDay: true,
+        backgroundColor: firstColor,
+        borderColor: firstColor,
+        textColor,
+        // Gastroevents nicht per Drag & Drop verschiebbar
+        editable: false,
+        extendedProps: {
+          isGroup: true,
+          groupId: g.id,
+          contactName,
+          groupName: g.name,
+          textColor,
+        }
+      }
+    })
+
+  const events = [...individualEvents, ...groupEvents]
+
+  // ── Drag & Drop (nur für Einzel-Nutzungen) ──────────────────────────────────
+  const handleEventDrop = async (info: any) => {
+    if (!isAdmin || info.event.extendedProps.isGroup) return
+
+    const { event } = info
+    const newStart = event.startStr
+    const newEnd = event.endStr
+      ? new Date(new Date(event.endStr).setDate(new Date(event.endStr).getDate() - 1))
+          .toISOString().split('T')[0]
+      : null
+
+    try {
+      const usageId = event.extendedProps.usageId
+      await saveUsage.mutateAsync({ id: usageId, date_from: newStart, date_to: newEnd })
+    } catch {
+      info.revert()
+    }
+  }
+
+  const handleEventResize = async (info: any) => {
+    if (!isAdmin || info.event.extendedProps.isGroup) return
+
+    const { event } = info
+    const newStart = event.startStr
+    const newEnd = event.endStr
+      ? new Date(new Date(event.endStr).setDate(new Date(event.endStr).getDate() - 1))
+          .toISOString().split('T')[0]
+      : null
+
+    try {
+      const usageId = event.extendedProps.usageId
+      await saveUsage.mutateAsync({ id: usageId, date_from: newStart, date_to: newEnd })
+    } catch {
+      info.revert()
+    }
+  }
+
+  // ── Klick: Gastroevent → Gruppenformular, Einzel → Nutzungsformular ─────────
+  const handleEventClick = (info: any) => {
+    if (!isAdmin) return
+    const { isGroup, groupId, usageId } = info.event.extendedProps
+    const currentDate = calendarRef.current?.getApi().getDate().toISOString()
+
+    if (isGroup) {
+      navigate(`/properties/group-usages/${groupId}/edit`, {
+        state: { from: 'calendar', calendarDate: currentDate }
+      })
+    } else {
+      navigate(`/properties/usages/${usageId}/edit`, {
+        state: { from: 'calendar', calendarDate: currentDate }
+      })
+    }
+  }
+
+  // ── Event-Inhalt ─────────────────────────────────────────────────────────────
   const renderEventContent = (eventInfo: any) => {
-    const { unitName, contactName, calendar_comment, textColor } = eventInfo.event.extendedProps
+    const { isGroup, groupName, unitName, contactName, calendar_comment, textColor } = eventInfo.event.extendedProps
     return (
       <div className="p-0.5 overflow-hidden" style={{ color: textColor }}>
-        <div className="font-semibold text-xs truncate">{unitName}</div>
-        {contactName && (
-          <div className="text-xs opacity-90 truncate">{contactName}</div>
-        )}
-        {calendar_comment && (
-          <div className="text-xs opacity-75 truncate italic">{calendar_comment}</div>
+        {isGroup ? (
+          <>
+            <div className="font-semibold text-xs truncate">
+              🎉 {groupName ?? 'Gastroevent'}
+            </div>
+            {contactName && (
+              <div className="text-xs opacity-90 truncate">{contactName}</div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="font-semibold text-xs truncate">{unitName}</div>
+            {contactName && (
+              <div className="text-xs opacity-90 truncate">{contactName}</div>
+            )}
+            {calendar_comment && (
+              <div className="text-xs opacity-75 truncate italic">{calendar_comment}</div>
+            )}
+          </>
         )}
       </div>
     )
@@ -198,7 +262,7 @@ export default function CalendarView() {
       {/* Admin Hinweis */}
       {isAdmin && (
         <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-md text-sm text-orange-700">
-          🔒 Admin-Modus: Termine können per Drag & Drop verschoben werden. Klick auf einen Termin öffnet die Bearbeitung.
+          🔒 Admin-Modus: Einzeltermine können per Drag & Drop verschoben werden. Klick öffnet die Bearbeitung.
         </div>
       )}
 
@@ -248,8 +312,8 @@ export default function CalendarView() {
       <div className="mt-4 flex flex-wrap gap-3">
         {Array.from(
           new Map(
-            usages
-              ?.filter(u => u.show_in_calendar && u.unit)
+            (usages ?? [])
+              .filter(u => u.show_in_calendar && u.unit)
               .map(u => [
                 u.unit!.id,
                 {
