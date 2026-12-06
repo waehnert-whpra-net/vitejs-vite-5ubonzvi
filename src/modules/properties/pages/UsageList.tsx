@@ -419,14 +419,14 @@ export default function UsageList() {
                               {u.unit.name ?? u.unit.short_code}
                             </a>
                           ))}
-                          {getStatusBadge(firstUsage)}
+                          {getStatusBadge({ date_from, date_to: row.date_to } as any)}
                           <AngebotBadge lastAngebotDate={groupLastAngebot} isFirmlyBooked={groupFirmlyBooked} />
                         </div>
                         {/* Zweite Zeile: Datum, Personen, Notizen */}
                         <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
                           <span className="flex items-center gap-1 shrink-0">
                             <CalendarDays className="h-3 w-3" />
-                            {formatDate(date_from)} – {firstUsage.is_unlimited ? '∞' : formatDate(row.date_to)}
+                            {formatDate(date_from)} – {formatDate(row.date_to)}
                           </span>
                           {(totals.adults > 0 || totals.children > 0 || totals.extraBeds > 0) && (
                             <span className="flex items-center gap-1 shrink-0">
