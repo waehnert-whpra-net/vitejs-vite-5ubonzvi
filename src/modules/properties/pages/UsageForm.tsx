@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
-import { useContacts } from '@/hooks/useContacts'
+import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
 import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowLeft, Save, Search, UserPlus, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X } from 'lucide-react'
+import { ArrowLeft, Save, Search, UserPlus, UserCog, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X } from 'lucide-react'
 import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -54,6 +54,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const allUsages = allUsagesResult ?? []
   const contacts = contactsResult?.data ?? []
 
+  const { data: employees = [] } = useEmployeeContacts()
   const { data: appSettings } = useAppSettings(['default_documents_folder'])
   const baseFolder = appSettings?.default_documents_folder ?? ''
   const { data: linkedDocs = [] } = useDocumentsByUsage(id ?? '')
@@ -96,6 +97,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     calendar_comment: string
     link_url: string
     link_label: string
+    responsible_contact_id: string
   }
 
   const emptyForm: FormState = {
@@ -121,6 +123,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     calendar_comment: '',
     link_url: '',
     link_label: '',
+    responsible_contact_id: '',
   }
 
   const [form, setForm] = useState<FormState>(() =>
@@ -154,6 +157,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       calendar_comment: existing.calendar_comment ?? '',
       link_url: existing.link_url ?? '',
       link_label: existing.link_label ?? '',
+      responsible_contact_id: (existing as any).responsible_contact_id ?? '',
     })
   }, [existing])
 
@@ -344,6 +348,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         calendar_comment: form.calendar_comment || null,
         link_url: normalizeUrl(form.link_url),
         link_label: normalizeUrl(form.link_url) ? (form.link_label.trim() || null) : null,
+        responsible_contact_id: form.responsible_contact_id || null,
       })
       navigate('/properties/usages')
     } catch (err: any) {
@@ -562,6 +567,49 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Verantwortlicher Mitarbeiter */}
+            <div>
+              <Label className="flex items-center gap-1.5">
+                <UserCog className="h-3.5 w-3.5 text-gray-400" />
+                Verantwortlicher
+                <span className="text-xs font-normal text-gray-400 ml-1">(Mitarbeiter)</span>
+              </Label>
+              {form.responsible_contact_id ? (
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="flex-1 text-sm font-medium text-gray-800 bg-indigo-50 border border-indigo-100 rounded-md px-3 py-2">
+                    {(() => {
+                      const emp = employees.find(e => e.id === form.responsible_contact_id)
+                        ?? (existing as any)?.responsible_contact
+                      return emp ? [emp.first_name, emp.last_name].filter(Boolean).join(' ') : '–'
+                    })()}
+                  </span>
+                  {!isReadOnly && (
+                    <button
+                      type="button"
+                      title="Verantwortlichen ändern"
+                      className="p-2 rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                      onClick={() => set('responsible_contact_id', '')}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ) : !isReadOnly ? (
+                <select
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  value=""
+                  onChange={e => set('responsible_contact_id', e.target.value)}
+                >
+                  <option value="">— Mitarbeiter auswählen —</option>
+                  {employees.map(e => (
+                    <option key={e.id} value={e.id}>
+                      {[e.first_name, e.last_name].filter(Boolean).join(' ')}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             {/* Link (z. B. Vertrag in Google Drive) */}

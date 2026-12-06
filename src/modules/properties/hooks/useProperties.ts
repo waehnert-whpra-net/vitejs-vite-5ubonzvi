@@ -114,6 +114,12 @@ export type PropertyUsage = {
     company_name: string | null
     is_company: boolean
   }
+  responsible_contact_id?: string | null
+  responsible_contact?: {
+    id: string
+    first_name: string | null
+    last_name: string | null
+  } | null
   group_usage?: {
     id: string
     name: string | null
@@ -255,6 +261,7 @@ export function usePropertyUsages(unitId?: string) {
           *,
           unit:property_units(id, name, short_code, location, color),
           contact:contacts(id, first_name, last_name, company_name, is_company),
+          responsible_contact:contacts!responsible_contact_id(id, first_name, last_name),
           group_usage:group_usages(id, name, notes)
         `)
         .eq('is_active', true)
@@ -311,7 +318,8 @@ export function usePropertyUsage(id: string) {
         .select(`
           *,
           unit:property_units(id, name, short_code, location, color, area:property_areas(id, name)),
-          contact:contacts(id, first_name, last_name, company_name, is_company)
+          contact:contacts(id, first_name, last_name, company_name, is_company),
+          responsible_contact:contacts!responsible_contact_id(id, first_name, last_name)
         `)
         .eq('id', id)
         .single()
@@ -326,7 +334,7 @@ export function useSavePropertyUsage() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (usage: Partial<PropertyUsage> & { id?: string }) => {
-      const { unit, contact, ...data } = usage as any
+      const { unit, contact, responsible_contact, ...data } = usage as any
       const userName = await getCurrentUserName()
       if (data.id) {
         const { error } = await supabase

@@ -491,6 +491,10 @@ export default function UsageList() {
             const { usage } = row
             const usageFirmlyBooked = usage.is_firmly_booked ?? false
             const usageLastAngebot = usageAngebotMap[usage.id] ?? null
+            const usageResponsible = (usage as any).responsible_contact
+            const usageResponsibleName = usageResponsible
+              ? [usageResponsible.first_name, usageResponsible.last_name].filter(Boolean).join(' ')
+              : null
 
             return (
               <Card
@@ -541,6 +545,13 @@ export default function UsageList() {
                         {usage.rent_actual != null && (
                           <span className="font-medium text-green-600 shrink-0">
                             {formatCurrency(usage.rent_actual)} / {usage.rental_period ?? 'Periode'}
+                          </span>
+                        )}
+                        {usageResponsibleName && (
+                          <span className="flex items-center gap-1 shrink-0 text-indigo-500">
+                            <UserCog className="h-3 w-3" />
+                            <span>verantwortlich:</span>
+                            {usageResponsibleName}
                           </span>
                         )}
                         {usage.notes && (
