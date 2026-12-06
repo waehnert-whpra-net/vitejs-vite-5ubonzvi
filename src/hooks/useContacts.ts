@@ -88,7 +88,8 @@ export type ContactType = {
   id: string
   name: string
   color: string | null
-  description: string | null
+  icon: string | null
+  sort_order: number
 }
 
 export type Salutation = {
@@ -175,7 +176,7 @@ export function useContactTypes() {
       const { data, error } = await supabase
         .from('contact_types')
         .select('*')
-        .order('name')
+        .order('sort_order', { ascending: true })
       if (error) throw error
       return data as ContactType[]
     }
@@ -185,7 +186,7 @@ export function useContactTypes() {
 export function useCreateContactType() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { name: string; color?: string | null; description?: string | null }) => {
+    mutationFn: async (payload: { name: string; color?: string | null; icon?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from('contact_types')
         .insert(payload)
@@ -201,7 +202,7 @@ export function useCreateContactType() {
 export function useUpdateContactType() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, ...payload }: { id: string; name: string; color?: string | null; description?: string | null }) => {
+    mutationFn: async ({ id, ...payload }: { id: string; name: string; color?: string | null; icon?: string | null; sort_order?: number }) => {
       const { data, error } = await supabase
         .from('contact_types')
         .update(payload)

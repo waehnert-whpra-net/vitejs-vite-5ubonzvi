@@ -55,13 +55,13 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('')
-  const [editDesc, setEditDesc] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
 
   // Neu-Anlage
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState('#6366f1')
-  const [newDesc, setNewDesc] = useState('')
+  const [newError, setNewError] = useState<string | null>(null)
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -69,23 +69,33 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
     setEditingId(t.id)
     setEditName(t.name)
     setEditColor(t.color ?? '#6366f1')
-    setEditDesc(t.description ?? '')
+    setEditError(null)
     setAdding(false)
   }
 
   async function saveEdit() {
     if (!editingId || !editName.trim()) return
-    await updateType.mutateAsync({ id: editingId, name: editName.trim(), color: editColor || null, description: editDesc.trim() || null })
-    setEditingId(null)
+    setEditError(null)
+    try {
+      await updateType.mutateAsync({ id: editingId, name: editName.trim(), color: editColor || null })
+      setEditingId(null)
+    } catch (e: any) {
+      setEditError(e?.message ?? 'Fehler beim Speichern')
+    }
   }
 
   async function saveNew() {
     if (!newName.trim()) return
-    await createType.mutateAsync({ name: newName.trim(), color: newColor || null, description: newDesc.trim() || null })
-    setAdding(false)
-    setNewName('')
-    setNewColor('#6366f1')
-    setNewDesc('')
+    setNewError(null)
+    try {
+      const nextOrder = types.length > 0 ? Math.max(...types.map(t => t.sort_order ?? 0)) + 1 : 1
+      await createType.mutateAsync({ name: newName.trim(), color: newColor || null, sort_order: nextOrder })
+      setAdding(false)
+      setNewName('')
+      setNewColor('#6366f1')
+    } catch (e: any) {
+      setNewError(e?.message ?? 'Fehler beim Anlegen')
+    }
   }
 
   async function confirmDelete(id: string) {
@@ -131,12 +141,7 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
                       onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditingId(null) }}
                     />
                   </div>
-                  <Input
-                    value={editDesc}
-                    onChange={e => setEditDesc(e.target.value)}
-                    placeholder="Beschreibung (optional)"
-                    className="h-8 text-sm"
-                  />
+                  {editError && <p className="text-xs text-red-600">{editError}</p>}
                   <div className="flex gap-2 justify-end">
                     <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="h-7 px-2">
                       <X className="h-3.5 w-3.5" />
@@ -168,9 +173,6 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
                   )}
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium text-gray-800">{t.name}</span>
-                    {t.description && (
-                      <span className="text-xs text-gray-400 ml-2 truncate">{t.description}</span>
-                    )}
                   </div>
                   <button
                     onClick={() => startEdit(t)}
@@ -211,12 +213,7 @@ function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => v
                   onKeyDown={e => { if (e.key === 'Enter') saveNew(); if (e.key === 'Escape') setAdding(false) }}
                 />
               </div>
-              <Input
-                value={newDesc}
-                onChange={e => setNewDesc(e.target.value)}
-                placeholder="Beschreibung (optional)"
-                className="h-8 text-sm"
-              />
+              {newError && <p className="text-xs text-red-600">{newError}</p>}
               <div className="flex gap-2 justify-end">
                 <Button size="sm" variant="ghost" onClick={() => setAdding(false)} className="h-7 px-2">
                   <X className="h-3.5 w-3.5" />
