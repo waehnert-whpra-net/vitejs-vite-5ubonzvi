@@ -762,9 +762,10 @@ export default function GroupUsageForm() {
           </Card>
         </div>
 
-        {/* Rechte Spalte: füllt die Grid-Zellhöhe (stretch = Höhe der linken Spalte) */}
-        <div className="flex flex-col h-full">
-          <Card className="flex flex-col h-full">
+        {/* Rechte Spalte: overflow-hidden verhindert, dass der Inhalt die Grid-Zeilenhöhe aufbläst.
+            Die Zellhöhe = linke Spaltenhöhe (self-start). flex-1 füllt diese Höhe von innen. */}
+        <div className="overflow-hidden flex flex-col">
+          <Card className="flex flex-col flex-1 overflow-hidden">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -813,9 +814,9 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent className="flex flex-col flex-1 min-h-0">
+            <CardContent className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {dateRangeOk && availableUnits && (
-                <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
                   {/* Einheiten-Suchfilter – bleibt immer sichtbar oben */}
                   <div className="relative mb-3 shrink-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
