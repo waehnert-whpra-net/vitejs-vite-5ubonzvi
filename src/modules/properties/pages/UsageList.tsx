@@ -414,10 +414,6 @@ export default function UsageList() {
                         {/* Erste Zeile: Name, Badges, Angebot-Info */}
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-gray-900">{groupName}</span>
-                          <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                            <UsersRound className="h-3 w-3" />
-                            Gastro-Event
-                          </span>
                           <span className="text-xs text-gray-500">{contactName}</span>
                           {groupUsages.map(u => u.unit && (
                             <a
