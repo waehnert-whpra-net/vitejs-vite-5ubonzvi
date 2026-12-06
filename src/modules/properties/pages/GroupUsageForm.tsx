@@ -392,9 +392,9 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Linke Spalte: Stammdaten */}
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Linke Spalte: Stammdaten – self-start damit der Grid-Row nur so hoch wird wie diese Spalte */}
+        <div className="space-y-4 self-start">
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -740,11 +740,9 @@ export default function GroupUsageForm() {
           </Card>
         </div>
 
-        {/* Rechte Spalte: Einheitenauswahl
-            min-h-0 verhindert, dass die Einheitenliste die Grid-Zeile ausdehnt –
-            die Zellhöhe folgt der linken Spalte (Grid align-items: stretch) */}
-        <div>
-          <Card>
+        {/* Rechte Spalte: füllt die Grid-Zellhöhe (stretch = Höhe der linken Spalte) */}
+        <div className="flex flex-col h-full">
+          <Card className="flex flex-col h-full">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -787,11 +785,11 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col flex-1 min-h-0">
               {dateRangeOk && availableUnits && (
-                <div>
-                  {/* Einheiten-Suchfilter */}
-                  <div className="relative mb-3">
+                <div className="flex flex-col flex-1 min-h-0">
+                  {/* Einheiten-Suchfilter – bleibt immer sichtbar oben */}
+                  <div className="relative mb-3 shrink-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                     <Input
                       placeholder="Einheiten filtern…"
@@ -800,7 +798,8 @@ export default function GroupUsageForm() {
                       className="pl-10"
                     />
                   </div>
-                <div className="space-y-2 pr-1">
+                {/* Scrollbereich – füllt verbleibende Höhe */}
+                <div className="space-y-2 pr-1 overflow-y-auto flex-1 min-h-0">
                   {(() => {
                     const list = sortedUnits(availableUnits)
                     const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
