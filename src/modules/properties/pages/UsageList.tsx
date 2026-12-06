@@ -1,10 +1,24 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { usePropertyUsages, useGroupUsages, useDeletePropertyUsage, useDeleteGroupUsage, useLastAngebotDates } from '@/modules/properties/hooks/useProperties'
+import {
+  usePropertyUsages, useGroupUsages,
+  useDeletePropertyUsage, useDeleteGroupUsage,
+  useLastAngebotDates, useSavePropertyUsage, useSaveGroupUsage,
+} from '@/modules/properties/hooks/useProperties'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed } from 'lucide-react'
+import AngebotValidityGauge from '@/components/AngebotValidityGauge'
+
+// Farb-Stil je nach Angebots-Status (via style-Prop → kein CSS-Cascade-Problem mit bg-card)
+function getRowStyle(isFirmlyBooked: boolean, lastAngebotDate: string | null): React.CSSProperties {
+  if (isFirmlyBooked) return { backgroundColor: 'rgb(240 253 244)' }  // green-50
+  if (!lastAngebotDate) return { backgroundColor: 'rgb(254 242 242)' } // red-50
+  const daysAgo = Math.floor((Date.now() - new Date(lastAngebotDate).getTime()) / 86400000)
+  if (daysAgo >= 14) return { backgroundColor: 'rgb(254 242 242)' }   // red-50
+  return { backgroundColor: 'rgb(254 252 232)' }                       // yellow-50
+}
 
 export default function UsageList() {
   const navigate = useNavigate()
@@ -15,28 +29,22 @@ export default function UsageList() {
   useEffect(() => { sessionStorage.setItem('usageList_search', search) }, [search])
   useEffect(() => { sessionStorage.setItem('usageList_filter', filter) }, [filter])
   useEffect(() => { sessionStorage.setItem('usageList_hideUnlimited', String(hideUnlimited)) }, [hideUnlimited])
+
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
   const deleteUsage = useDeletePropertyUsage()
   const deleteGroup = useDeleteGroupUsage()
+  const saveUsage = useSavePropertyUsage()
+  const saveGroup = useSaveGroupUsage()
+
   const { data: angebotData } = useLastAngebotDates()
   const usageAngebotMap = angebotData?.usageAngebotMap ?? {}
   const groupAngebotMap = angebotData?.groupAngebotMap ?? {}
-
-  // Hintergrundfarbe je nach Angebots-Status
-  const getRowBgClass = (isFirmlyBooked: boolean, lastAngebotDate: string | null): string => {
-    if (isFirmlyBooked) return 'bg-green-50'
-    if (!lastAngebotDate) return 'bg-red-50'
-    const daysAgo = Math.floor((Date.now() - new Date(lastAngebotDate).getTime()) / 86400000)
-    if (daysAgo >= 14) return 'bg-red-50'
-    return 'bg-yellow-50'
-  }
 
   const getUsageState = (usage: { date_from: string | null; date_to: string | null }): 'current' | 'future' | 'past' => {
     const now = new Date()
     const from = usage.date_from ? new Date(usage.date_from) : null
     const to = usage.date_to ? new Date(usage.date_to) : null
-
     if (from && from > now) return 'future'
     if (to && to < now) return 'past'
     return 'current'
@@ -54,11 +62,8 @@ export default function UsageList() {
       u.unit?.short_code?.toLowerCase().includes(search.toLowerCase()) ||
       u.notes?.toLowerCase().includes(search.toLowerCase())
     )
-
     if (!matchesSearch) return false
-
     if (hideUnlimited && u.is_unlimited) return false
-
     if (filter === 'current') return getUsageState(u) === 'current'
     if (filter === 'future') return getUsageState(u) === 'future'
     return true
@@ -92,7 +97,6 @@ export default function UsageList() {
   }
   type DisplayRow = RegularRow | GroupRow
 
-  // Gruppen-Index für schnellen Lookup
   const groupById = new Map(groupUsagesData.map(g => [g.id, g]))
 
   const displayRows: DisplayRow[] = []
@@ -102,7 +106,6 @@ export default function UsageList() {
     if (gu) {
       if (!seenGroups.has(gu.id)) {
         seenGroups.add(gu.id)
-        // Vollständige Gruppe aus useGroupUsages – enthält ALLE Einheiten und Counts
         const fullGroup = groupById.get(gu.id)
         const allUsages = fullGroup?.usages ?? [usage]
         const totals = allUsages.reduce(
@@ -147,7 +150,6 @@ export default function UsageList() {
     const now = new Date()
     const from = usage.date_from ? new Date(usage.date_from) : null
     const to = usage.date_to ? new Date(usage.date_to) : null
-
     if (usage.is_unlimited || !to) {
       return <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Unbefristet</span>
     }
@@ -239,16 +241,20 @@ export default function UsageList() {
 
           {displayRows.map(row => {
             if (row.kind === 'group') {
-              const { groupId, groupName, groupNotes, contact, date_from, date_to, usages: groupUsages, totals, firstUsage } = row
+              const { groupId, groupName, groupNotes, contact, date_from, usages: groupUsages, totals, firstUsage } = row
               const contactName = !contact ? 'Unbekannt'
                 : contact.is_company ? (contact.company_name ?? '–')
                 : [contact.first_name, contact.last_name].filter(Boolean).join(' ') || '–'
               const fullGroup = groupById.get(groupId)
               const groupFirmlyBooked = fullGroup?.is_firmly_booked ?? false
               const groupLastAngebot = groupAngebotMap[groupId] ?? null
-              const groupBgClass = getRowBgClass(groupFirmlyBooked, groupLastAngebot)
+
               return (
-                <Card key={`group-${groupId}`} className={`hover:shadow-md transition-shadow ${groupBgClass}`}>
+                <Card
+                  key={`group-${groupId}`}
+                  className="hover:shadow-md transition-shadow"
+                  style={getRowStyle(groupFirmlyBooked, groupLastAngebot)}
+                >
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-indigo-600">
@@ -278,7 +284,7 @@ export default function UsageList() {
                         <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
                           <span className="flex items-center gap-1 shrink-0">
                             <CalendarDays className="h-3 w-3" />
-                            {formatDate(date_from)} – {firstUsage.is_unlimited ? '∞' : formatDate(date_to)}
+                            {formatDate(date_from)} – {firstUsage.is_unlimited ? '∞' : formatDate(row.date_to)}
                           </span>
                           {(totals.adults > 0 || totals.children > 0 || totals.extraBeds > 0) && (
                             <span className="flex items-center gap-1 shrink-0">
@@ -298,8 +304,18 @@ export default function UsageList() {
                             </span>
                           )}
                         </div>
+                        {/* Angebot-Gauge direkt in der Listenzeile */}
+                        <div className="mt-2">
+                          <AngebotValidityGauge
+                            lastAngebotDate={groupLastAngebot}
+                            isFirmlyBooked={groupFirmlyBooked}
+                            onToggleFirmlyBooked={val =>
+                              saveGroup.mutate({ id: groupId, is_firmly_booked: val })
+                            }
+                          />
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex items-center gap-1 flex-shrink-0 self-start">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -327,12 +343,15 @@ export default function UsageList() {
 
             // Regular usage row
             const { usage } = row
-            const usageBgClass = getRowBgClass(
-              usage.is_firmly_booked ?? false,
-              usageAngebotMap[usage.id] ?? null
-            )
+            const usageFirmlyBooked = usage.is_firmly_booked ?? false
+            const usageLastAngebot = usageAngebotMap[usage.id] ?? null
+
             return (
-              <Card key={usage.id} className={`hover:shadow-md transition-shadow ${usageBgClass}`}>
+              <Card
+                key={usage.id}
+                className="hover:shadow-md transition-shadow"
+                style={getRowStyle(usageFirmlyBooked, usageLastAngebot)}
+              >
                 <CardContent className="p-4">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-indigo-100">
@@ -381,8 +400,18 @@ export default function UsageList() {
                           </span>
                         )}
                       </div>
+                      {/* Angebot-Gauge direkt in der Listenzeile */}
+                      <div className="mt-2">
+                        <AngebotValidityGauge
+                          lastAngebotDate={usageLastAngebot}
+                          isFirmlyBooked={usageFirmlyBooked}
+                          onToggleFirmlyBooked={val =>
+                            saveUsage.mutate({ id: usage.id, is_firmly_booked: val })
+                          }
+                        />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
+                    <div className="flex items-center gap-1 flex-shrink-0 self-start">
                       <Button
                         variant="ghost"
                         size="icon"

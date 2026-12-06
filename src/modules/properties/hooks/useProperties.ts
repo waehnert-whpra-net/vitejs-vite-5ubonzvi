@@ -502,12 +502,11 @@ export function useLastAngebotDates() {
       const typeIds = (types ?? []).map((t: any) => t.id)
       if (typeIds.length === 0) return { usageAngebotMap: {}, groupAngebotMap: {} }
 
-      // Schritt 2: Angebot-Dokumente mit Usage-Verknüpfung laden
+      // Schritt 2: Alle Angebot-Dokumente laden (kein OR-Filter → sichere PostgREST-Kompatibilität)
       const { data: docs, error } = await supabase
         .from('documents')
         .select('usage_id, group_usage_id, date')
         .in('document_type_id', typeIds)
-        .or('usage_id.not.is.null,group_usage_id.not.is.null')
       if (error) throw error
 
       // Maps aufbauen: je ID das neueste Datum behalten
