@@ -25,11 +25,11 @@ export default function UsageList() {
 
   // Hintergrundfarbe je nach Angebots-Status
   const getRowBgClass = (isFirmlyBooked: boolean, lastAngebotDate: string | null): string => {
-    if (isFirmlyBooked) return 'bg-green-50 border-green-200'
-    if (!lastAngebotDate) return 'bg-red-50 border-red-200'
+    if (isFirmlyBooked) return 'bg-green-50'
+    if (!lastAngebotDate) return 'bg-red-50'
     const daysAgo = Math.floor((Date.now() - new Date(lastAngebotDate).getTime()) / 86400000)
-    if (daysAgo >= 14) return 'bg-red-50 border-red-200'
-    return 'bg-yellow-50 border-yellow-200'
+    if (daysAgo >= 14) return 'bg-red-50'
+    return 'bg-yellow-50'
   }
 
   const getUsageState = (usage: { date_from: string | null; date_to: string | null }): 'current' | 'future' | 'past' => {
