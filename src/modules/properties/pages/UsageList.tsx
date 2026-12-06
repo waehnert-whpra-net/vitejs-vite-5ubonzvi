@@ -325,7 +325,7 @@ export default function UsageList() {
           onClick={() => setHideUnlimited(v => !v)}
           className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
             hideUnlimited
-              ? 'bg-gray-600 border-gray-600 text-white'
+              ? 'bg-blue-600 border-blue-600 text-white'
               : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
           }`}
         >
@@ -345,9 +345,7 @@ export default function UsageList() {
                   ? c === 'green' ? 'bg-green-200 border-green-400 text-green-800'
                     : c === 'yellow' ? 'bg-yellow-200 border-yellow-400 text-yellow-800'
                     : 'bg-red-200 border-red-400 text-red-800'
-                  : c === 'green' ? 'bg-green-50 border-green-200 text-green-600 hover:bg-green-100'
-                    : c === 'yellow' ? 'bg-yellow-50 border-yellow-200 text-yellow-600 hover:bg-yellow-100'
-                    : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100'
+                  : 'bg-white border-gray-300 text-gray-600 hover:border-gray-400'
               }`}
             >
               <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
