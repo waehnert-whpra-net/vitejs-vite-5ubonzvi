@@ -73,10 +73,12 @@ export default function UsageList() {
   const [search, setSearch] = useState(() => sessionStorage.getItem('usageList_search') ?? '')
   const [filter, setFilter] = useState<'all' | 'current' | 'future'>(() => (sessionStorage.getItem('usageList_filter') as 'all' | 'current' | 'future') ?? 'all')
   const [hideUnlimited, setHideUnlimited] = useState(() => sessionStorage.getItem('usageList_hideUnlimited') === 'true')
+  const [colorFilter, setColorFilter] = useState<'all' | 'green' | 'yellow' | 'red'>(() => (sessionStorage.getItem('usageList_colorFilter') as any) ?? 'all')
 
   useEffect(() => { sessionStorage.setItem('usageList_search', search) }, [search])
   useEffect(() => { sessionStorage.setItem('usageList_filter', filter) }, [filter])
   useEffect(() => { sessionStorage.setItem('usageList_hideUnlimited', String(hideUnlimited)) }, [hideUnlimited])
+  useEffect(() => { sessionStorage.setItem('usageList_colorFilter', colorFilter) }, [colorFilter])
 
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
@@ -96,6 +98,13 @@ export default function UsageList() {
     return 'current'
   }
 
+  const getColor = (isFirmlyBooked: boolean, lastAngebotDate: string | null): 'green' | 'yellow' | 'red' => {
+    if (isFirmlyBooked) return 'green'
+    if (!lastAngebotDate) return 'red'
+    const daysAgo = Math.floor((Date.now() - new Date(lastAngebotDate).getTime()) / 86400000)
+    return daysAgo >= 14 ? 'red' : 'yellow'
+  }
+
   const filtered = usages?.filter(u => {
     const contactName = u.contact
       ? u.contact.is_company
@@ -112,6 +121,10 @@ export default function UsageList() {
     if (hideUnlimited && u.is_unlimited) return false
     if (filter === 'current') return getUsageState(u) === 'current'
     if (filter === 'future') return getUsageState(u) === 'future'
+    if (colorFilter !== 'all') {
+      const c = getColor(u.is_firmly_booked, usageAngebotMap[u.id] ?? null)
+      if (c !== colorFilter) return false
+    }
     return true
   }) ?? []
 
@@ -210,33 +223,12 @@ export default function UsageList() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Nutzungen</h1>
           <p className="text-gray-500 mt-1">{displayRows.length} Einträge</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant={filter === 'current' ? 'default' : 'outline'}
-            onClick={() => setFilter(filter === 'current' ? 'all' : 'current')}
-          >
-            Derzeit genutzt
-          </Button>
-          <Button
-            variant={filter === 'future' ? 'default' : 'outline'}
-            onClick={() => setFilter(filter === 'future' ? 'all' : 'future')}
-          >
-            Zukünftig genutzt
-          </Button>
-          <Button
-            variant={hideUnlimited ? 'default' : 'outline'}
-            onClick={() => setHideUnlimited(v => !v)}
-            className={hideUnlimited ? 'bg-gray-600 hover:bg-gray-700' : ''}
-            title="Unbefristete Nutzungen ausblenden"
-          >
-            <Infinity className="h-4 w-4 mr-1.5" />
-            Unbefristet {hideUnlimited ? 'ausgeblendet' : 'anzeigen'}
-          </Button>
           <Button
             variant="outline"
             onClick={() => navigate('/properties/group-usages/new')}
@@ -252,15 +244,75 @@ export default function UsageList() {
         </div>
       </div>
 
-      {/* Suche */}
-      <div className="relative mb-6">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <Input
-          placeholder="Nutzer, Einheit oder Notizen suchen..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="pl-10 h-11"
-        />
+      {/* Suche + Filter */}
+      <div className="flex items-center gap-2 mb-6">
+        {/* Suchfeld */}
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            placeholder="Nutzer, Einheit oder Notizen suchen..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="pl-10 h-9"
+          />
+        </div>
+
+        {/* Statusfilter */}
+        <button
+          onClick={() => setFilter(f => f === 'current' ? 'all' : 'current')}
+          className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors whitespace-nowrap ${
+            filter === 'current'
+              ? 'bg-blue-600 border-blue-600 text-white'
+              : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
+          }`}
+        >
+          Derzeit genutzt
+        </button>
+        <button
+          onClick={() => setFilter(f => f === 'future' ? 'all' : 'future')}
+          className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors whitespace-nowrap ${
+            filter === 'future'
+              ? 'bg-blue-600 border-blue-600 text-white'
+              : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
+          }`}
+        >
+          Zukünftig
+        </button>
+        <button
+          onClick={() => setHideUnlimited(v => !v)}
+          title="Unbefristete Nutzungen ausblenden"
+          className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors ${
+            hideUnlimited
+              ? 'bg-gray-600 border-gray-600 text-white'
+              : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
+          }`}
+        >
+          <Infinity className="h-3.5 w-3.5" />
+        </button>
+
+        {/* Farbfilter */}
+        <div className="flex items-center gap-1 ml-1">
+          {(['all', 'green', 'yellow', 'red'] as const).map(c => (
+            <button
+              key={c}
+              onClick={() => setColorFilter(c)}
+              title={c === 'all' ? 'Alle Farben' : c === 'green' ? 'Fest gebucht' : c === 'yellow' ? 'Angebot vorhanden' : 'Kein/altes Angebot'}
+              className={`h-9 w-9 rounded-md border flex items-center justify-center transition-colors ${
+                colorFilter === c ? 'ring-2 ring-offset-1 ring-gray-400' : ''
+              } ${
+                c === 'all' ? 'bg-white border-gray-300 hover:border-gray-400' :
+                c === 'green' ? 'bg-green-100 border-green-300 hover:bg-green-200' :
+                c === 'yellow' ? 'bg-yellow-100 border-yellow-300 hover:bg-yellow-200' :
+                'bg-red-100 border-red-300 hover:bg-red-200'
+              }`}
+            >
+              {c === 'all'
+                ? <span className="text-xs text-gray-500 font-medium">∗</span>
+                : <span className={`w-3 h-3 rounded-full ${c === 'green' ? 'bg-green-500' : c === 'yellow' ? 'bg-yellow-500' : 'bg-red-500'}`} />
+              }
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Laden */}
