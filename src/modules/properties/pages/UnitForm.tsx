@@ -80,6 +80,7 @@ export default function UnitForm() {
     is_rentable: true,
     rooms_with_wc: '',     // = Badezimmer
     max_extra_beds: '',    // = Max. Aufbettung auf
+    max_users: '',         // = Max. Nutzerzahl (für Räume ohne Betten)
     extra_beds_delivery: '', // = Küchen
     extra_beds_couch: '',
     hallways: '',          // = Flure (neues Feld, nur im State; DB-Spalte ggf. noch anlegen)
@@ -137,6 +138,7 @@ export default function UnitForm() {
       is_rentable: existing.is_rentable ?? true,
       rooms_with_wc: existing.rooms_with_wc?.toString() ?? '',
       max_extra_beds: existing.max_extra_beds?.toString() ?? '',
+      max_users: (existing as any).max_users?.toString() ?? '',
       extra_beds_delivery: existing.extra_beds_delivery?.toString() ?? '',
       extra_beds_couch: existing.extra_beds_couch?.toString() ?? '',
       hallways: '',
@@ -229,6 +231,7 @@ export default function UnitForm() {
         is_rentable: form.is_rentable,
         rooms_with_wc: int(form.rooms_with_wc),
         max_extra_beds: int(form.max_extra_beds),
+        max_users: int((form as any).max_users),
         extra_beds_delivery: int(form.extra_beds_delivery),
         extra_beds_couch: int(form.extra_beds_couch),
         magic_plan: form.magic_plan || null,
@@ -375,6 +378,15 @@ export default function UnitForm() {
                 <Label>Max. Aufbettung auf</Label>
                 <Input className="mt-1" type="number"
                   value={form.max_extra_beds} onChange={e => set('max_extra_beds', e.target.value)} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label>Max. Nutzerzahl</Label>
+                <Input className="mt-1" type="number" placeholder="z.B. 30"
+                  value={(form as any).max_users} onChange={e => set('max_users' as any, e.target.value)} />
+                <p className="text-xs text-gray-400 mt-1">Für Räume ohne Betten (z.B. Seminarraum)</p>
               </div>
             </div>
 

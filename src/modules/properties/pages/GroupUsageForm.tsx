@@ -142,15 +142,16 @@ export default function GroupUsageForm() {
     }
   }, [existing])
 
-  // Einheit auswählen: Standardwert adults = max_persons
+  // Einheit auswählen: Standardwert adults = max_persons (oder max_users bei Räumen ohne Betten)
   const toggleUnit = (unit: any) => {
     setUnitPersons(prev => {
       const next = new Map(prev)
       if (next.has(unit.id)) {
         next.delete(unit.id)
       } else {
+        const hasBeds = (unit.max_persons ?? 0) > 0
         next.set(unit.id, {
-          adults: unit.max_persons ?? 0,
+          adults: hasBeds ? (unit.max_persons ?? 0) : (unit.max_users ?? 0),
           children: 0,
           extraBeds: 0,
         })
@@ -819,8 +820,13 @@ export default function GroupUsageForm() {
                       const selected = !!persons
                       const showDivider = unitPersons.size > 0 && idx === firstUnselectedIdx
                     const available = unit.is_available
-                    const maxTotal = unit.max_extra_beds ?? unit.max_persons ?? 0
-                    const maxExtra = Math.max(0, (unit.max_extra_beds ?? 0) - (unit.max_persons ?? 0))
+                    const maxBeds = unit.max_persons ?? 0
+                    const maxExtraBeds = unit.max_extra_beds ?? 0
+                    const maxUsers = unit.max_users ?? 0
+                    const hasBeds = maxBeds > 0
+                    const maxExtra = Math.max(0, maxExtraBeds - maxBeds)
+                    // Kapazität: Betten-Einheiten nutzen max_extra_beds/max_persons, sonst max_users
+                    const maxTotal = hasBeds ? (maxExtraBeds > 0 ? maxExtraBeds : maxBeds) : maxUsers
 
                       return (
                         <div key={unit.id}>
@@ -893,27 +899,40 @@ export default function GroupUsageForm() {
                             className="px-3 pb-3 pt-2 border-t border-indigo-200 space-y-2"
                             onClick={e => e.stopPropagation()}
                           >
-                            {/* Hinweis max. Personen */}
+                            {/* Hinweis Kapazität */}
                             <p className="text-xs text-gray-400">
-                              {unit.max_persons ?? 0} Betten
-                              {maxExtra > 0 ? ` + ${maxExtra} Aufbettungen möglich` : ''}
+                              {hasBeds
+                                ? <>
+                                    {maxBeds} Betten
+                                    {maxExtra > 0 ? ` + ${maxExtra} Aufbettungen möglich` : ''}
+                                  </>
+                                : maxUsers > 0
+                                  ? `Max. ${maxUsers} Personen`
+                                  : 'Keine Kapazität definiert'
+                              }
                               {' '}— Summe: {persons.adults + persons.children + persons.extraBeds} / {maxTotal}
                             </p>
 
-                            <Stepper
-                              label="Erwachsene"
-                              value={persons.adults}
-                              onMinus={() => setPersons(unit.id, 'adults', persons.adults - 1, unit)}
-                              onPlus={() => setPersons(unit.id, 'adults', persons.adults + 1, unit)}
-                              max={maxTotal - persons.children - persons.extraBeds}
-                            />
-                            <Stepper
-                              label="Kinder"
-                              value={persons.children}
-                              onMinus={() => setPersons(unit.id, 'children', persons.children - 1, unit)}
-                              onPlus={() => setPersons(unit.id, 'children', persons.children + 1, unit)}
-                              max={maxTotal - persons.adults - persons.extraBeds}
-                            />
+                            {/* Betten-Einheit: Erwachsene + Kinder */}
+                            {hasBeds && (
+                              <>
+                                <Stepper
+                                  label="Erwachsene"
+                                  value={persons.adults}
+                                  onMinus={() => setPersons(unit.id, 'adults', persons.adults - 1, unit)}
+                                  onPlus={() => setPersons(unit.id, 'adults', persons.adults + 1, unit)}
+                                  max={maxTotal - persons.children - persons.extraBeds}
+                                />
+                                <Stepper
+                                  label="Kinder"
+                                  value={persons.children}
+                                  onMinus={() => setPersons(unit.id, 'children', persons.children - 1, unit)}
+                                  onPlus={() => setPersons(unit.id, 'children', persons.children + 1, unit)}
+                                  max={maxTotal - persons.adults - persons.extraBeds}
+                                />
+                              </>
+                            )}
+                            {/* Aufbettungen — nur wenn Kapazität darüber hinaus */}
                             {maxExtra > 0 && (
                               <Stepper
                                 label="Aufbettungen"
@@ -921,6 +940,16 @@ export default function GroupUsageForm() {
                                 onMinus={() => setPersons(unit.id, 'extraBeds', persons.extraBeds - 1, unit)}
                                 onPlus={() => setPersons(unit.id, 'extraBeds', persons.extraBeds + 1, unit)}
                                 max={Math.min(maxExtra, maxTotal - persons.adults - persons.children)}
+                              />
+                            )}
+                            {/* Raumeinheit ohne Betten: Nutzerzahl */}
+                            {!hasBeds && maxUsers > 0 && (
+                              <Stepper
+                                label="Nutzerzahl"
+                                value={persons.adults}
+                                onMinus={() => setPersons(unit.id, 'adults', persons.adults - 1, unit)}
+                                onPlus={() => setPersons(unit.id, 'adults', persons.adults + 1, unit)}
+                                max={maxUsers}
                               />
                             )}
                           </div>

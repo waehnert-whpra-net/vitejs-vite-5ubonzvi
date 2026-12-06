@@ -57,6 +57,7 @@ export type PropertyUnit = {
   is_rentable: boolean
   rooms_with_wc: number | null
   max_extra_beds: number | null
+  max_users: number | null
   extra_beds_delivery: number | null
   extra_beds_couch: number | null
   magic_plan: string | null
@@ -669,7 +670,7 @@ export function useAvailableUnits(dateFrom: string | null, dateTo: string | null
       // Alle aktiven, mietbaren Einheiten laden
       const { data: units, error: unitError } = await supabase
         .from('property_units')
-        .select('id, nr, name, short_code, color, max_persons, max_extra_beds, article_id, area:property_areas(id, name, color)')
+        .select('id, nr, name, short_code, color, max_persons, max_extra_beds, max_users, article_id, area:property_areas(id, name, color)')
         .eq('is_active', true)
         .eq('is_rentable', true)
         .order('nr')
