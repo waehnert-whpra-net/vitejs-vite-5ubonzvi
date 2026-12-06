@@ -569,7 +569,7 @@ export default function GroupUsageForm() {
                           const unit = u.unit as any
                           if (!unit?.article_id) return null
                           const persons_data = unitPersons.get(u.unit_id ?? '')
-                          const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0)
+                          const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0) + (persons_data?.extraBeds ?? 0)
                           const quantity = persons > 0 ? nights * persons : nights
                           return {
                             article_id: unit.article_id as string,
@@ -638,7 +638,7 @@ export default function GroupUsageForm() {
 
         {/* Rechte Spalte: Einheitenauswahl */}
         <div>
-          <Card className="h-full">
+          <Card className="h-full flex flex-col">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -650,20 +650,27 @@ export default function GroupUsageForm() {
 
               {/* Gesamtsumme aller gewählten Einheiten */}
               {selectedCount > 0 && (
-                <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                  <span className="flex items-center gap-1">
-                    <Users className="h-3 w-3 text-indigo-400" />
-                    <span className="text-indigo-700 font-medium">{totals.adults}</span> Erw.
-                  </span>
-                  <span>·</span>
-                  <span>
-                    <span className="text-indigo-700 font-medium">{totals.children}</span> Kinder
-                  </span>
-                  <span>·</span>
-                  <span className="flex items-center gap-1">
-                    <Bed className="h-3 w-3 text-indigo-400" />
-                    <span className="text-indigo-700 font-medium">{totals.extraBeds}</span> Aufbettungen
-                  </span>
+                <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-gray-500">
+                  {totals.adults > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Users className="h-3 w-3 text-indigo-400" />
+                      <span className="text-indigo-700 font-medium">{totals.adults}</span> Erw.
+                    </span>
+                  )}
+                  {totals.children > 0 && (
+                    <span>
+                      <span className="text-indigo-700 font-medium">{totals.children}</span> Kinder
+                    </span>
+                  )}
+                  {totals.extraBeds > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Bed className="h-3 w-3 text-indigo-400" />
+                      <span className="text-indigo-700 font-medium">{totals.extraBeds}</span> Aufbettungen
+                    </span>
+                  )}
+                  {totals.adults === 0 && totals.children === 0 && totals.extraBeds === 0 && (
+                    <span className="text-gray-400">0 Personen</span>
+                  )}
                 </div>
               )}
 
@@ -674,9 +681,9 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col flex-1 min-h-0">
               {dateRangeOk && availableUnits && (
-                <>
+                <div className="flex flex-col flex-1 min-h-0">
                   {/* Einheiten-Suchfilter */}
                   <div className="relative mb-3">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -687,7 +694,7 @@ export default function GroupUsageForm() {
                       className="pl-10"
                     />
                   </div>
-                <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                   {(() => {
                     const list = sortedUnits(availableUnits)
                     const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
@@ -808,7 +815,7 @@ export default function GroupUsageForm() {
                     })
                   })()}
                 </div>
-                </>
+                </div>
               )}
               {dateRangeOk && !availableUnits && (
                 <div className="text-center text-gray-400 py-8 text-sm">Lade Einheiten...</div>
