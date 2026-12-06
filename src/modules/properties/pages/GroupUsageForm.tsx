@@ -414,9 +414,13 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
-        {/* Linke Spalte: natürliche Höhe */}
-        <div className="space-y-4">
+      {/* display:table → beide Spalten automatisch gleich hoch (Tabellenprinzip).
+          Auf Mobile: block → normales Stack-Layout. Auf Desktop lg+: table-Layout. */}
+      <div className="block lg:table lg:w-full">
+       <div className="block lg:table-row">
+        {/* Linke Spalte */}
+        <div className="block lg:table-cell lg:align-top lg:pr-3 lg:w-1/2 mb-6 lg:mb-0">
+         <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -760,11 +764,13 @@ export default function GroupUsageForm() {
               )}
             </CardContent>
           </Card>
-        </div>
+         </div> {/* end space-y-4 */}
+        </div> {/* end table-cell left */}
 
-        {/* Rechte Spalte: natürliche Höhe, Scrollbereich innen begrenzt */}
-        <div>
-          <Card>
+        {/* Rechte Spalte: table-cell auf Desktop → gleiche Höhe wie links, h-full funktioniert */}
+        <div className="block lg:table-cell lg:align-top lg:pl-3 lg:w-1/2">
+         <div className="h-full flex flex-col">
+          <Card className="flex flex-col h-full">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -813,11 +819,11 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="flex flex-col flex-1 min-h-0">
               {dateRangeOk && availableUnits && (
-                <>
+                <div className="flex flex-col flex-1 min-h-0">
                   {/* Einheiten-Suchfilter */}
-                  <div className="relative">
+                  <div className="relative mb-3 shrink-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                     <Input
                       placeholder="Einheiten filtern…"
@@ -826,8 +832,9 @@ export default function GroupUsageForm() {
                       className="pl-10"
                     />
                   </div>
-                {/* Scrollbereich – max-h begrenzt die Höhe, Inhalt scrollt */}
-                <div className="space-y-2 pr-1 overflow-y-auto max-h-[420px]">
+                {/* Scrollbereich: auf Desktop flex-1 (table-cell gibt definierte Höhe),
+                    auf Mobile max-h als Fallback */}
+                <div className="space-y-2 pr-1 overflow-y-auto flex-1 min-h-0 max-h-[400px] lg:max-h-none">
                   {(() => {
                     const list = sortedUnits(availableUnits)
                     const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
@@ -976,15 +983,17 @@ export default function GroupUsageForm() {
                     })
                   })()}
                 </div>
-                </>
+                </div>
               )}
               {dateRangeOk && !availableUnits && (
                 <div className="text-center text-gray-400 py-8 text-sm">Lade Einheiten...</div>
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
+         </div> {/* end h-full flex flex-col */}
+        </div> {/* end table-cell right */}
+       </div> {/* end table-row */}
+      </div> {/* end table */}
 
       {/* Footer */}
       <div className="flex items-center justify-between mt-6 pt-4 border-t">
