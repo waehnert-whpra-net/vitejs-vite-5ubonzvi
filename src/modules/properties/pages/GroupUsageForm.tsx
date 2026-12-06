@@ -100,6 +100,10 @@ export default function GroupUsageForm() {
   )
   const [saving, setSaving] = useState(false)
 
+  // Höhen-Synchronisierung: rechte Karte exakt so hoch wie linke Spalte
+  const leftColRef = useRef<HTMLDivElement>(null)
+  const [leftHeight, setLeftHeight] = useState<number | null>(null)
+
   const { data: availableUnits } = useAvailableUnits(
     form.date_from || null,
     form.date_to || null,
@@ -141,6 +145,17 @@ export default function GroupUsageForm() {
       setUnitPersons(map)
     }
   }, [existing])
+
+  // ResizeObserver: synchronisiert die Höhe der rechten Karte mit der linken Spalte
+  useEffect(() => {
+    const el = leftColRef.current
+    if (!el) return
+    const update = () => setLeftHeight(el.getBoundingClientRect().height)
+    const obs = new ResizeObserver(update)
+    obs.observe(el)
+    update()
+    return () => obs.disconnect()
+  }, [])
 
   // Einheit auswählen: Standardwert adults = max_persons (oder max_users bei Räumen ohne Betten)
   const toggleUnit = (unit: any) => {
@@ -414,13 +429,11 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      {/* display:table → beide Spalten automatisch gleich hoch (Tabellenprinzip).
-          Auf Mobile: block → normales Stack-Layout. Auf Desktop lg+: table-Layout. */}
-      <div className="block lg:table lg:w-full">
-       <div className="block lg:table-row">
-        {/* Linke Spalte */}
-        <div className="block lg:table-cell lg:align-top lg:pr-3 lg:w-1/2 mb-6 lg:mb-0">
-         <div className="space-y-4">
+      {/* Grid: linke Spalte bestimmt Zeilenhöhe; rechte Karte bekommt per ResizeObserver
+          dieselbe Pixelhöhe gesetzt und scrollt intern. */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+        {/* Linke Spalte – ref gemessen für rechte Karte */}
+        <div ref={leftColRef} className="space-y-4">
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -764,13 +777,13 @@ export default function GroupUsageForm() {
               )}
             </CardContent>
           </Card>
-         </div> {/* end space-y-4 */}
-        </div> {/* end table-cell left */}
+        </div> {/* end left column */}
 
-        {/* Rechte Spalte: table-cell auf Desktop → gleiche Höhe wie links, h-full funktioniert */}
-        <div className="block lg:table-cell lg:align-top lg:pl-3 lg:w-1/2">
-         <div className="h-full flex flex-col">
-          <Card className="flex flex-col h-full">
+        {/* Rechte Spalte: Höhe = linke Spalte via ResizeObserver; innere Liste scrollt */}
+        <Card
+          className="flex flex-col overflow-hidden"
+          style={leftHeight ? { height: `${leftHeight}px` } : undefined}
+        >
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -989,11 +1002,8 @@ export default function GroupUsageForm() {
                 <div className="text-center text-gray-400 py-8 text-sm">Lade Einheiten...</div>
               )}
             </CardContent>
-          </Card>
-         </div> {/* end h-full flex flex-col */}
-        </div> {/* end table-cell right */}
-       </div> {/* end table-row */}
-      </div> {/* end table */}
+        </Card>
+      </div> {/* end grid */}
 
       {/* Footer */}
       <div className="flex items-center justify-between mt-6 pt-4 border-t">
