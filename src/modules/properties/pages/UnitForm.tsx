@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { usePropertyUnit, usePropertyAreas, useSavePropertyUnit, useDeletePropertyUnit } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUnit, usePropertyAreas, useSavePropertyUnit, useDeletePropertyUnit, usePropertyUsages } from '@/modules/properties/hooks/useProperties'
 import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { useArticles } from '@/modules/documents/hooks/useDocuments'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowLeft, Save, Upload, X, Trash2 } from 'lucide-react'
+import { ArrowLeft, Save, Upload, X, Trash2, ExternalLink, Users, User } from 'lucide-react'
 import FolderPicker from '@/components/FolderPicker'
 import UnitEquipmentCard from '../components/UnitEquipmentCard'
 
@@ -36,6 +36,20 @@ export default function UnitForm() {
   const [error, setError] = useState<string | null>(null)
   const [floorPlanPreview, setFloorPlanPreview] = useState<string | null>(null)
   const [showFolderPicker, setShowFolderPicker] = useState(false)
+  const [showAllUsages, setShowAllUsages] = useState(false)
+  const [showFutureUsages, setShowFutureUsages] = useState(false)
+
+  const { data: unitUsages = [] } = usePropertyUsages(isEdit ? id : undefined)
+
+  const filteredUnitUsages = useMemo(() => {
+    if (!showAllUsages && !showFutureUsages) return []
+    if (showAllUsages) return unitUsages
+    if (showFutureUsages) {
+      const today = new Date().toISOString().slice(0, 10)
+      return unitUsages.filter(u => u.date_to >= today)
+    }
+    return []
+  }, [unitUsages, showAllUsages, showFutureUsages])
 
   const [form, setForm] = useState({
     nr: '',
@@ -633,6 +647,87 @@ export default function UnitForm() {
             />
           </CardContent>
         </Card>
+
+        {/* Nutzungen dieser Einheit */}
+        {isEdit && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Nutzungen</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {/* Filter-Checkboxen */}
+              <div className="flex items-center gap-6 mb-3">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showAllUsages}
+                    onChange={e => {
+                      setShowAllUsages(e.target.checked)
+                      if (e.target.checked) setShowFutureUsages(false)
+                    }}
+                    className="h-4 w-4 rounded border-gray-300 text-indigo-600"
+                  />
+                  <span className="text-sm text-gray-700">alle Nutzungen</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showFutureUsages}
+                    onChange={e => {
+                      setShowFutureUsages(e.target.checked)
+                      if (e.target.checked) setShowAllUsages(false)
+                    }}
+                    className="h-4 w-4 rounded border-gray-300 text-indigo-600"
+                  />
+                  <span className="text-sm text-gray-700">zukünftige Nutzungen</span>
+                </label>
+              </div>
+
+              {/* Ergebnisliste */}
+              {(showAllUsages || showFutureUsages) && filteredUnitUsages.length === 0 && (
+                <p className="text-sm text-gray-400 italic py-2">Keine Nutzungen gefunden.</p>
+              )}
+              {filteredUnitUsages.length > 0 && (
+                <div className="divide-y divide-gray-100 border border-gray-100 rounded-md overflow-hidden">
+                  {filteredUnitUsages.map(usage => {
+                    const isGroup = !!usage.group_usage_id
+                    const contactName = usage.contact
+                      ? usage.contact.is_company
+                        ? usage.contact.company_name ?? ''
+                        : [usage.contact.first_name, usage.contact.last_name].filter(Boolean).join(' ')
+                      : null
+                    const groupName = usage.group_usage?.name ?? null
+                    const href = isGroup
+                      ? `/properties/group-usages/${usage.group_usage_id}/edit`
+                      : `/properties/usages/${usage.id}/edit`
+                    return (
+                      <button
+                        key={usage.id}
+                        type="button"
+                        onClick={() => window.open(href, '_blank')}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-indigo-50 transition-colors group"
+                      >
+                        {isGroup
+                          ? <Users className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                          : <User className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                        }
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium text-gray-800 truncate block">
+                            {groupName ?? contactName ?? '—'}
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            {usage.date_from} – {usage.date_to}
+                          </span>
+                        </div>
+                        <ExternalLink className="h-3.5 w-3.5 text-gray-300 group-hover:text-indigo-400 shrink-0 transition-colors" />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Darstellung & Referenzen – nur für Administratoren, ganz unten */}
         {isAdmin && (

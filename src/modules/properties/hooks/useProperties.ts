@@ -104,6 +104,7 @@ export type PropertyUsage = {
   updated_at?: string
   created_by_name?: string | null
   updated_by_name?: string | null
+  group_usage_id?: string | null
   unit?: PropertyUnit
   contact?: {
     id: string
@@ -112,6 +113,11 @@ export type PropertyUsage = {
     company_name: string | null
     is_company: boolean
   }
+  group_usage?: {
+    id: string
+    name: string | null
+    notes: string | null
+  } | null
 }
 
 export function usePropertyAreas() {
@@ -357,6 +363,7 @@ export type GroupUsage = {
   id: string
   name: string
   contact_id: string | null
+  responsible_contact_id?: string | null
   date_from: string | null
   date_to: string | null
   notes: string | null
@@ -375,6 +382,11 @@ export type GroupUsage = {
     company_name: string | null
     is_company: boolean
   }
+  responsible_contact?: {
+    id: string
+    first_name: string | null
+    last_name: string | null
+  } | null
   usages?: PropertyUsage[]
 }
 
@@ -382,7 +394,52 @@ export function useGroupUsages() {
   return useQuery({
     queryKey: ['group_usages'],
     queryFn: async () => {
+      // Versuche zuerst mit beiden FK-Joins (Spaltenname als Hint, robuster als Constraint-Name)
       const { data, error } = await supabase
+        .from('group_usages')
+        .select(`
+          *,
+          contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
+          responsible_contact:contacts!responsible_contact_id(id, first_name, last_name),
+          usages:property_usages(
+            *,
+            unit:property_units(id, name, short_code, max_persons, color)
+          )
+        `)
+        .eq('is_active', true)
+        .order('date_from', { ascending: false })
+
+      if (!error) {
+        return (data ?? []).map((g: any) => ({
+          ...g,
+          usages: (g.usages ?? []).filter((u: any) => u.is_active !== false),
+        })) as unknown as GroupUsage[]
+      }
+
+      // Fallback 1: ohne responsible_contact, aber mit contact_id-Hint
+      const { data: d2, error: e2 } = await supabase
+        .from('group_usages')
+        .select(`
+          *,
+          contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
+          usages:property_usages(
+            *,
+            unit:property_units(id, name, short_code, max_persons, color)
+          )
+        `)
+        .eq('is_active', true)
+        .order('date_from', { ascending: false })
+
+      if (!e2) {
+        return (d2 ?? []).map((g: any) => ({
+          ...g,
+          responsible_contact: null,
+          usages: (g.usages ?? []).filter((u: any) => u.is_active !== false),
+        })) as unknown as GroupUsage[]
+      }
+
+      // Fallback 2: komplett ohne FK-Disambiguation (original, funktioniert wenn nur 1 FK zu contacts)
+      const { data: d3, error: e3 } = await supabase
         .from('group_usages')
         .select(`
           *,
@@ -394,10 +451,11 @@ export function useGroupUsages() {
         `)
         .eq('is_active', true)
         .order('date_from', { ascending: false })
-      if (error) throw error
-      // Nur aktive Einzelnutzungen berücksichtigen
-      return (data ?? []).map((g: any) => ({
+
+      if (e3) throw e3
+      return (d3 ?? []).map((g: any) => ({
         ...g,
+        responsible_contact: null,
         usages: (g.usages ?? []).filter((u: any) => u.is_active !== false),
       })) as unknown as GroupUsage[]
     }
@@ -412,7 +470,8 @@ export function useGroupUsage(id: string) {
         .from('group_usages')
         .select(`
           *,
-          contact:contacts(id, first_name, last_name, company_name, is_company),
+          contact:contacts!group_usages_contact_id_fkey(id, first_name, last_name, company_name, is_company),
+          responsible_contact:contacts!group_usages_responsible_contact_id_fkey(id, first_name, last_name),
           usages:property_usages(
             *,
             unit:property_units(id, name, short_code, location, max_persons, color, article_id, area:property_areas(id, name))

@@ -130,6 +130,24 @@ export function useContact(id: string) {
   })
 }
 
+/** Liefert alle aktiven Kontakte mit Mitarbeiternummer (= interne Mitarbeiter) */
+export function useEmployeeContacts() {
+  return useQuery({
+    queryKey: ['contacts_employees'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('id, first_name, last_name, position, employee_number')
+        .eq('is_active', true)
+        .not('employee_number', 'is', null)
+        .neq('employee_number', '')
+        .order('last_name', { ascending: true })
+      if (error) throw error
+      return (data ?? []) as { id: string; first_name: string | null; last_name: string | null; position: string | null; employee_number: string | null }[]
+    }
+  })
+}
+
 export function useContactTypes() {
   return useQuery({
     queryKey: ['contact_types'],

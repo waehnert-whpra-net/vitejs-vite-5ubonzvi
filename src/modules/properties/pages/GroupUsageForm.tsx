@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useGroupUsage, useSaveGroupUsage, useSavePropertyUsage, useDeletePropertyUsage,
   useDeleteGroupUsage, useAvailableUnits, usePropertyUnits,
 } from '@/modules/properties/hooks/useProperties'
-import { useContacts } from '@/hooks/useContacts'
+import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
 import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   ArrowLeft, Save, CalendarDays, Building2,
-  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText,
+  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText, Pencil, UserCog,
 } from 'lucide-react'
 import { useDocumentsByGroupUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
@@ -45,6 +45,7 @@ export default function GroupUsageForm() {
     .sort((a, b) => b.localeCompare(a))[0] ?? null
   const { data: contactResult } = useContacts('', 0, 200)
   const contacts = contactResult?.data ?? []
+  const { data: employees = [] } = useEmployeeContacts()
   const saveGroup = useSaveGroupUsage()
   const saveUsage = useSavePropertyUsage()
   const deleteUsage = useDeletePropertyUsage()
@@ -82,6 +83,7 @@ export default function GroupUsageForm() {
     : {
         name: '',
         contact_id: '',
+        responsible_contact_id: '',
         date_from: '',
         date_to: '',
         notes: '',
@@ -89,6 +91,8 @@ export default function GroupUsageForm() {
         is_firmly_booked: false,
       }
   )
+  // Kalender-Picker aufgeklappt? Startet offen; klappt sich nach Auswahl zusammen
+  const [showDatePicker, setShowDatePicker] = useState(true)
 
   // Ausgewählte Einheiten: Map unitId → { adults, children, extraBeds }
   const [unitPersons, setUnitPersons] = useState<Map<string, UnitPersons>>(() =>
@@ -102,19 +106,28 @@ export default function GroupUsageForm() {
     isEdit ? id : undefined
   )
 
+  // Verhindert, dass Hintergrund-Refetches (z.B. nach Window-Focus) das Formular zurücksetzen
+  // und damit den "fest gebucht"-Toggle außer Kraft setzen
+  const formInitialized = useRef(false)
+
   useEffect(() => {
     // Nicht überschreiben wenn Formular gerade von Kontakt-Anlegen wiederhergestellt wird
     if (restoredForm) return
-    if (existing) {
+    // Nur beim ersten Laden initialisieren – spätere Refetches sollen den Formularstand nicht überschreiben
+    if (existing && !formInitialized.current) {
+      formInitialized.current = true
       setForm({
         name: existing.name ?? '',
         contact_id: existing.contact_id ?? '',
+        responsible_contact_id: (existing as any).responsible_contact_id ?? '',
         date_from: existing.date_from ?? '',
         date_to: existing.date_to ?? '',
         notes: existing.notes ?? '',
         sharepoint_url: existing.sharepoint_url ?? '',
         is_firmly_booked: existing.is_firmly_booked ?? false,
       })
+      // Kalender einklappen wenn Zeitraum bereits gesetzt
+      if (existing.date_from && existing.date_to) setShowDatePicker(false)
       const map = new Map<string, UnitPersons>()
       for (const u of existing.usages ?? []) {
         if (u.unit_id) {
@@ -182,6 +195,27 @@ export default function GroupUsageForm() {
 
   const selectedContact = contacts.find(c => c.id === form.contact_id)
 
+  // Verantwortlicher: Name aus vorgeladenem existing oder aus employees-Liste auflösen
+  const responsibleContactId = (form as any).responsible_contact_id as string
+  const responsibleName = useMemo(() => {
+    if (!responsibleContactId) return ''
+    // Versuche zuerst aus dem bereits geladenen existing-Datensatz
+    const fromExisting = (existing as any)?.responsible_contact
+    if (fromExisting?.id === responsibleContactId) {
+      return [fromExisting.first_name, fromExisting.last_name].filter(Boolean).join(' ')
+    }
+    // Sonst aus der employees-Liste
+    const emp = employees.find(e => e.id === responsibleContactId)
+    return emp ? [emp.first_name, emp.last_name].filter(Boolean).join(' ') : ''
+  }, [responsibleContactId, existing, employees])
+
+  // Kalender-Kurzdarstellung
+  const formatDateDE = (s: string) => {
+    if (!s) return ''
+    const [y, m, d] = s.split('-')
+    return `${d}.${m}.${y}`
+  }
+
   const filteredContacts = contacts.filter(c => {
     if (!contactSearch) return false
     const name = getContactName(c)
@@ -248,6 +282,7 @@ export default function GroupUsageForm() {
         ...(isEdit ? { id } : {}),
         name: form.name,
         contact_id: form.contact_id || null,
+        responsible_contact_id: (form as any).responsible_contact_id || null,
         date_from: form.date_from,
         date_to: form.date_to,
         notes: form.notes || null,
@@ -367,9 +402,56 @@ export default function GroupUsageForm() {
               <AngebotValidityGauge
                 lastAngebotDate={lastAngebotDate}
                 isFirmlyBooked={form.is_firmly_booked ?? false}
-                onToggleFirmlyBooked={val => setForm((f: any) => ({ ...f, is_firmly_booked: val }))}
+                onToggleFirmlyBooked={val => {
+                  setForm((f: any) => ({ ...f, is_firmly_booked: val }))
+                  // Sofort in DB speichern ohne manuelles Klicken auf "Speichern"
+                  if (isEdit && id) {
+                    saveGroup.mutate({ id, is_firmly_booked: val } as any)
+                  }
+                }}
                 disabled={isReadOnly}
               />
+
+              {/* Verantwortlicher */}
+              <div>
+                <Label className="flex items-center gap-1.5">
+                  <UserCog className="h-3.5 w-3.5 text-gray-400" />
+                  Verantwortlicher
+                </Label>
+                {responsibleContactId && responsibleName ? (
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="flex-1 text-sm font-medium text-gray-800 bg-indigo-50 border border-indigo-100 rounded-md px-3 py-2">
+                      {responsibleName}
+                    </span>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        title="Verantwortlichen ändern"
+                        className="p-2 rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                        onClick={() => setForm((f: any) => ({ ...f, responsible_contact_id: '' }))}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                ) : !isReadOnly ? (
+                  <select
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    value=""
+                    onChange={e => setForm((f: any) => ({ ...f, responsible_contact_id: e.target.value }))}
+                  >
+                    <option value="">— Mitarbeiter auswählen —</option>
+                    {employees.map(e => (
+                      <option key={e.id} value={e.id}>
+                        {[e.first_name, e.last_name].filter(Boolean).join(' ')}
+                        {e.position ? ` · ${e.position}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="mt-1 text-sm text-gray-400 italic">Kein Verantwortlicher</p>
+                )}
+              </div>
 
               <div>
                 <Label>Event-Name *</Label>
@@ -462,11 +544,31 @@ export default function GroupUsageForm() {
               <div>
                 <Label>Zeitraum *</Label>
                 <div className="mt-1">
-                  <DateRangePicker
-                    dateFrom={form.date_from}
-                    dateTo={form.date_to}
-                    onChange={(from, to) => setForm((f: any) => ({ ...f, date_from: from, date_to: to }))}
-                  />
+                  {!showDatePicker && form.date_from && form.date_to ? (
+                    /* Kompakte Anzeige nach Auswahl */
+                    <button
+                      type="button"
+                      onClick={() => setShowDatePicker(true)}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-md border border-input bg-background text-sm hover:bg-gray-50 transition-colors text-left"
+                      title="Zeitraum ändern"
+                    >
+                      <CalendarDays className="h-4 w-4 text-indigo-400 shrink-0" />
+                      <span className="flex-1 font-medium text-gray-800">
+                        {formatDateDE(form.date_from)} – {formatDateDE(form.date_to)}
+                      </span>
+                      <Pencil className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                    </button>
+                  ) : (
+                    <DateRangePicker
+                      dateFrom={form.date_from}
+                      dateTo={form.date_to}
+                      onChange={(from, to) => {
+                        setForm((f: any) => ({ ...f, date_from: from, date_to: to }))
+                        // Automatisch einklappen sobald beide Daten gesetzt sind
+                        if (from && to) setShowDatePicker(false)
+                      }}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -637,9 +739,11 @@ export default function GroupUsageForm() {
           </Card>
         </div>
 
-        {/* Rechte Spalte: Einheitenauswahl */}
-        <div>
-          <Card className="h-full flex flex-col">
+        {/* Rechte Spalte: Einheitenauswahl
+            min-h-0 verhindert, dass die Einheitenliste die Grid-Zeile ausdehnt –
+            die Zellhöhe folgt der linken Spalte (Grid align-items: stretch) */}
+        <div className="min-h-0 flex flex-col">
+          <Card className="flex flex-col flex-1 overflow-hidden">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />

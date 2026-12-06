@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog } from 'lucide-react'
 
 // ─── Kompakter Angebot-Status-Badge (für erste Zeile) ────────────────────────
 function AngebotBadge({ lastAngebotDate, isFirmlyBooked }: {
@@ -74,7 +74,10 @@ export default function UsageList() {
   const [filter, setFilter] = useState<'all' | 'current' | 'future'>(() => (sessionStorage.getItem('usageList_filter') as 'all' | 'current' | 'future') ?? 'all')
   const [hideUnlimited, setHideUnlimited] = useState(() => sessionStorage.getItem('usageList_hideUnlimited') === 'true')
   const [colorFilter, setColorFilter] = useState<{ green: boolean; yellow: boolean; red: boolean }>(() => {
-    try { return JSON.parse(sessionStorage.getItem('usageList_colorFilter') ?? '{}') } catch { return {} }
+    try {
+      const stored = JSON.parse(sessionStorage.getItem('usageList_colorFilter') ?? '{}')
+      return { green: !!stored.green, yellow: !!stored.yellow, red: !!stored.red }
+    } catch { return { green: false, yellow: false, red: false } }
   })
 
   useEffect(() => { sessionStorage.setItem('usageList_search', search) }, [search])
@@ -123,8 +126,9 @@ export default function UsageList() {
     )
     if (!matchesSearch) return false
     if (hideUnlimited && u.is_unlimited) return false
-    if (filter === 'current') return getUsageState(u) === 'current'
-    if (filter === 'future') return getUsageState(u) === 'future'
+    // Datumsfilter: nicht als früher return – alle weiteren Filter müssen trotzdem greifen
+    if (filter === 'current' && getUsageState(u) !== 'current') return false
+    if (filter === 'future' && getUsageState(u) !== 'future') return false
     const anyColorActive = colorFilter.green || colorFilter.yellow || colorFilter.red
     if (anyColorActive) {
       // Bei Gastro-Event-Nutzungen die Farbe des Events verwenden
@@ -178,8 +182,9 @@ export default function UsageList() {
       ([(g.contact as any)?.first_name, (g.contact as any)?.last_name].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()))
     )
     if (!matchesSearch) return false
-    if (filter === 'current') return getUsageState(g) === 'current'
-    if (filter === 'future') return getUsageState(g) === 'future'
+    // Datumsfilter: nicht als früher return – alle weiteren Filter müssen trotzdem greifen
+    if (filter === 'current' && getUsageState(g) !== 'current') return false
+    if (filter === 'future' && getUsageState(g) !== 'future') return false
     const anyColorActive = colorFilter.green || colorFilter.yellow || colorFilter.red
     if (anyColorActive) {
       const c = getColor((g as any).is_firmly_booked ?? false, groupAngebotMap[g.id] ?? null)
@@ -225,14 +230,14 @@ export default function UsageList() {
     }
   }
 
-  // Sortieren: nach date_from absteigend (neueste oben)
+  // Sortieren: nach date_from aufsteigend (älteste/früheste Nutzung zuerst)
   displayRows.sort((a, b) => {
     const da = a.kind === 'group' ? a.date_from : a.usage.date_from
     const db = b.kind === 'group' ? b.date_from : b.usage.date_from
     if (!da && !db) return 0
     if (!da) return 1
     if (!db) return -1
-    return db.localeCompare(da)
+    return da.localeCompare(db)
   })
 
   const formatDate = (date: string | null) =>
@@ -355,6 +360,22 @@ export default function UsageList() {
             </button>
           ))}
         </div>
+
+        {/* Filter-Reset – nur wenn mindestens ein Filter aktiv */}
+        {(filter !== 'all' || hideUnlimited || colorFilter.green || colorFilter.yellow || colorFilter.red || search) && (
+          <button
+            onClick={() => {
+              setFilter('all')
+              setHideUnlimited(false)
+              setColorFilter({ green: false, yellow: false, red: false })
+              setSearch('')
+            }}
+            className="h-9 px-3 rounded-md border border-gray-300 text-xs text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors whitespace-nowrap ml-1"
+            title="Alle Filter zurücksetzen"
+          >
+            ✕ Zurücksetzen
+          </button>
+        )}
       </div>
 
       {/* Laden */}
@@ -387,6 +408,11 @@ export default function UsageList() {
               const fullGroup = groupById.get(groupId)
               const groupFirmlyBooked = fullGroup?.is_firmly_booked ?? false
               const groupLastAngebot = groupAngebotMap[groupId] ?? null
+
+              const responsibleContact = (fullGroup as any)?.responsible_contact
+              const responsibleName = responsibleContact
+                ? [responsibleContact.first_name, responsibleContact.last_name].filter(Boolean).join(' ')
+                : null
 
               return (
                 <Card
@@ -422,7 +448,7 @@ export default function UsageList() {
                           {getStatusBadge({ date_from, date_to: row.date_to } as any)}
                           <AngebotBadge lastAngebotDate={groupLastAngebot} isFirmlyBooked={groupFirmlyBooked} />
                         </div>
-                        {/* Zweite Zeile: Datum, Personen, Notizen */}
+                        {/* Zweite Zeile: Datum, Personen, Verantwortlicher, Notizen */}
                         <div className="flex items-center gap-4 mt-1 text-xs text-gray-400 min-w-0">
                           <span className="flex items-center gap-1 shrink-0">
                             <CalendarDays className="h-3 w-3" />
@@ -438,6 +464,12 @@ export default function UsageList() {
                                   <Bed className="h-3 w-3" />{totals.extraBeds}
                                 </span>
                               )}
+                            </span>
+                          )}
+                          {responsibleName && (
+                            <span className="flex items-center gap-1 shrink-0 text-indigo-500">
+                              <UserCog className="h-3 w-3" />
+                              {responsibleName}
                             </span>
                           )}
                           {groupNotes && (
