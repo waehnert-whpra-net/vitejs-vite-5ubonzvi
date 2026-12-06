@@ -392,7 +392,7 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Linke Spalte: Stammdaten */}
         <div className="space-y-4">
           <Card>
@@ -743,8 +743,8 @@ export default function GroupUsageForm() {
         {/* Rechte Spalte: Einheitenauswahl
             min-h-0 verhindert, dass die Einheitenliste die Grid-Zeile ausdehnt –
             die Zellhöhe folgt der linken Spalte (Grid align-items: stretch) */}
-        <div className="min-h-0 flex flex-col">
-          <Card className="flex flex-col flex-1 overflow-hidden">
+        <div>
+          <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -787,9 +787,9 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent className="flex flex-col flex-1 min-h-0">
+            <CardContent>
               {dateRangeOk && availableUnits && (
-                <div className="flex flex-col flex-1 min-h-0">
+                <div>
                   {/* Einheiten-Suchfilter */}
                   <div className="relative mb-3">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -800,7 +800,7 @@ export default function GroupUsageForm() {
                       className="pl-10"
                     />
                   </div>
-                <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
+                <div className="space-y-2 pr-1">
                   {(() => {
                     const list = sortedUnits(availableUnits)
                     const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
