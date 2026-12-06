@@ -414,9 +414,9 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Linke Spalte: Stammdaten – self-start damit der Grid-Row nur so hoch wird wie diese Spalte */}
-        <div className="space-y-4 self-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+        {/* Linke Spalte: natürliche Höhe */}
+        <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -762,10 +762,9 @@ export default function GroupUsageForm() {
           </Card>
         </div>
 
-        {/* Rechte Spalte: overflow-hidden verhindert, dass der Inhalt die Grid-Zeilenhöhe aufbläst.
-            Die Zellhöhe = linke Spaltenhöhe (self-start). flex-1 füllt diese Höhe von innen. */}
-        <div className="overflow-hidden flex flex-col">
-          <Card className="flex flex-col flex-1 overflow-hidden">
+        {/* Rechte Spalte: natürliche Höhe, Scrollbereich innen begrenzt */}
+        <div>
+          <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-indigo-500" />
@@ -814,11 +813,11 @@ export default function GroupUsageForm() {
                 </p>
               )}
             </CardHeader>
-            <CardContent className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardContent className="space-y-3">
               {dateRangeOk && availableUnits && (
-                <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-                  {/* Einheiten-Suchfilter – bleibt immer sichtbar oben */}
-                  <div className="relative mb-3 shrink-0">
+                <>
+                  {/* Einheiten-Suchfilter */}
+                  <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                     <Input
                       placeholder="Einheiten filtern…"
@@ -827,8 +826,8 @@ export default function GroupUsageForm() {
                       className="pl-10"
                     />
                   </div>
-                {/* Scrollbereich – füllt verbleibende Höhe */}
-                <div className="space-y-2 pr-1 overflow-y-auto flex-1 min-h-0">
+                {/* Scrollbereich – max-h begrenzt die Höhe, Inhalt scrollt */}
+                <div className="space-y-2 pr-1 overflow-y-auto max-h-[420px]">
                   {(() => {
                     const list = sortedUnits(availableUnits)
                     const firstUnselectedIdx = list.findIndex(u => !unitPersons.has(u.id))
@@ -977,7 +976,7 @@ export default function GroupUsageForm() {
                     })
                   })()}
                 </div>
-                </div>
+                </>
               )}
               {dateRangeOk && !availableUnits && (
                 <div className="text-center text-gray-400 py-8 text-sm">Lade Einheiten...</div>
