@@ -502,11 +502,13 @@ export function useLastAngebotDates() {
       const typeIds = (types ?? []).map((t: any) => t.id)
       if (typeIds.length === 0) return { usageAngebotMap: {}, groupAngebotMap: {} }
 
-      // Schritt 2: Alle Angebot-Dokumente laden (kein OR-Filter → sichere PostgREST-Kompatibilität)
+      // Schritt 2: Alle aktiven Angebot-Dokumente laden
+      // Gleiche is_active-Filterung wie useDocumentsByGroupUsage / useDocumentsByUsage
       const { data: docs, error } = await supabase
         .from('documents')
         .select('usage_id, group_usage_id, date')
         .in('document_type_id', typeIds)
+        .or('is_active.is.null,is_active.eq.true')
       if (error) throw error
 
       // Maps aufbauen: je ID das neueste Datum behalten
