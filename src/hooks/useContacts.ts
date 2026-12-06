@@ -182,6 +182,56 @@ export function useContactTypes() {
   })
 }
 
+export function useCreateContactType() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { name: string; color?: string | null; description?: string | null }) => {
+      const { data, error } = await supabase
+        .from('contact_types')
+        .insert(payload)
+        .select()
+        .single()
+      if (error) throw error
+      return data as ContactType
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['contact_types'] }) },
+  })
+}
+
+export function useUpdateContactType() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: { id: string; name: string; color?: string | null; description?: string | null }) => {
+      const { data, error } = await supabase
+        .from('contact_types')
+        .update(payload)
+        .eq('id', id)
+        .select()
+        .single()
+      if (error) throw error
+      return data as ContactType
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['contact_types'] }) },
+  })
+}
+
+export function useDeleteContactType() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('contact_types')
+        .delete()
+        .eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['contact_types'] })
+      qc.invalidateQueries({ queryKey: ['contacts_employees'] })
+    },
+  })
+}
+
 const FALLBACK_SALUTATIONS: Salutation[] = [
   { id: 'herr', name: 'Herr', gender: 'm' },
   { id: 'frau', name: 'Frau', gender: 'f' },

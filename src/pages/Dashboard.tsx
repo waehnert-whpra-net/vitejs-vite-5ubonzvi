@@ -1,13 +1,30 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useHasRole, useIsAdmin, useIsSuperAdmin, useMyRoleName } from '@/hooks/usePermissions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Info, ShieldCheck, UserCheck, UserX,
   LayoutDashboard, Home, Users, CalendarDays,
   BookOpen, Receipt, CreditCard, FileInput, BookMarked, Tag,
   Contact2, MapPin, Wrench, UsersRound, Package, FileText,
+  Pencil, Trash2, Plus, X, Check,
 } from 'lucide-react'
+import {
+  useContactTypes,
+  useCreateContactType,
+  useUpdateContactType,
+  useDeleteContactType,
+} from '@/hooks/useContacts'
+import type { ContactType } from '@/hooks/useContacts'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 // ── Menüstruktur (identisch mit Layout) ──────────────────────────────────────
 const MAIN_ITEMS = [
@@ -27,7 +44,203 @@ const ACCOUNTING_ITEMS = [
   { path: '/accounting/account-types',   label: 'Kontoarten',        icon: Tag },
 ]
 
-// Sonstige werden aus Props gebaut (Admin-abhängig)
+// ── Kontaktarten-Dialog ───────────────────────────────────────────────────────
+function ContactTypesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: types = [], isLoading } = useContactTypes()
+  const createType = useCreateContactType()
+  const updateType = useUpdateContactType()
+  const deleteType = useDeleteContactType()
+
+  // Bearbeitungsstatus
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editColor, setEditColor] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+
+  // Neu-Anlage
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newColor, setNewColor] = useState('#6366f1')
+  const [newDesc, setNewDesc] = useState('')
+
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  function startEdit(t: ContactType) {
+    setEditingId(t.id)
+    setEditName(t.name)
+    setEditColor(t.color ?? '#6366f1')
+    setEditDesc(t.description ?? '')
+    setAdding(false)
+  }
+
+  async function saveEdit() {
+    if (!editingId || !editName.trim()) return
+    await updateType.mutateAsync({ id: editingId, name: editName.trim(), color: editColor || null, description: editDesc.trim() || null })
+    setEditingId(null)
+  }
+
+  async function saveNew() {
+    if (!newName.trim()) return
+    await createType.mutateAsync({ name: newName.trim(), color: newColor || null, description: newDesc.trim() || null })
+    setAdding(false)
+    setNewName('')
+    setNewColor('#6366f1')
+    setNewDesc('')
+  }
+
+  async function confirmDelete(id: string) {
+    await deleteType.mutateAsync(id)
+    setDeletingId(null)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={v => { if (!v) onClose() }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Tag className="h-4 w-4" />
+            Kontaktarten verwalten
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-2 mt-2 max-h-[60vh] overflow-y-auto pr-1">
+          {isLoading && (
+            <p className="text-sm text-gray-400 py-4 text-center">Lädt…</p>
+          )}
+
+          {/* Bestehende Typen */}
+          {types.map(t => (
+            <div key={t.id} className="border rounded-lg px-3 py-2.5 bg-white">
+              {editingId === t.id ? (
+                /* Bearbeitungszeile */
+                <div className="space-y-2">
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="color"
+                      value={editColor}
+                      onChange={e => setEditColor(e.target.value)}
+                      className="h-8 w-8 rounded cursor-pointer border border-gray-300 p-0.5"
+                      title="Farbe wählen"
+                    />
+                    <Input
+                      value={editName}
+                      onChange={e => setEditName(e.target.value)}
+                      placeholder="Name"
+                      className="h-8 text-sm flex-1"
+                      autoFocus
+                      onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditingId(null) }}
+                    />
+                  </div>
+                  <Input
+                    value={editDesc}
+                    onChange={e => setEditDesc(e.target.value)}
+                    placeholder="Beschreibung (optional)"
+                    className="h-8 text-sm"
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="h-7 px-2">
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button size="sm" onClick={saveEdit} disabled={!editName.trim() || updateType.isPending} className="h-7 px-3">
+                      <Check className="h-3.5 w-3.5 mr-1" /> Speichern
+                    </Button>
+                  </div>
+                </div>
+              ) : deletingId === t.id ? (
+                /* Lösch-Bestätigung */
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-red-700 flex-1">„{t.name}" wirklich löschen?</span>
+                  <Button size="sm" variant="ghost" onClick={() => setDeletingId(null)} className="h-7 px-2">
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => confirmDelete(t.id)} disabled={deleteType.isPending} className="h-7 px-3">
+                    Löschen
+                  </Button>
+                </div>
+              ) : (
+                /* Anzeigezeile */
+                <div className="flex items-center gap-2">
+                  {t.color && (
+                    <span
+                      className="h-3.5 w-3.5 rounded-full flex-shrink-0 border border-gray-200"
+                      style={{ backgroundColor: t.color }}
+                    />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm font-medium text-gray-800">{t.name}</span>
+                    {t.description && (
+                      <span className="text-xs text-gray-400 ml-2 truncate">{t.description}</span>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => startEdit(t)}
+                    className="text-gray-400 hover:text-gray-700 transition-colors p-1 rounded"
+                    title="Bearbeiten"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setDeletingId(t.id)}
+                    className="text-gray-400 hover:text-red-600 transition-colors p-1 rounded"
+                    title="Löschen"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Neue Kontaktart anlegen */}
+          {adding ? (
+            <div className="border rounded-lg px-3 py-2.5 bg-violet-50 border-violet-200 space-y-2">
+              <div className="flex gap-2 items-center">
+                <input
+                  type="color"
+                  value={newColor}
+                  onChange={e => setNewColor(e.target.value)}
+                  className="h-8 w-8 rounded cursor-pointer border border-gray-300 p-0.5"
+                  title="Farbe wählen"
+                />
+                <Input
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                  placeholder="Name der Kontaktart"
+                  className="h-8 text-sm flex-1"
+                  autoFocus
+                  onKeyDown={e => { if (e.key === 'Enter') saveNew(); if (e.key === 'Escape') setAdding(false) }}
+                />
+              </div>
+              <Input
+                value={newDesc}
+                onChange={e => setNewDesc(e.target.value)}
+                placeholder="Beschreibung (optional)"
+                className="h-8 text-sm"
+              />
+              <div className="flex gap-2 justify-end">
+                <Button size="sm" variant="ghost" onClick={() => setAdding(false)} className="h-7 px-2">
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="sm" onClick={saveNew} disabled={!newName.trim() || createType.isPending} className="h-7 px-3">
+                  <Check className="h-3.5 w-3.5 mr-1" /> Anlegen
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => { setAdding(true); setEditingId(null) }}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-violet-300 text-violet-600 hover:bg-violet-50 transition-colors text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Neue Kontaktart anlegen
+            </button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
@@ -37,6 +250,8 @@ export default function Dashboard() {
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
   const { data: myRoleName } = useMyRoleName()
+
+  const [contactTypesOpen, setContactTypesOpen] = useState(false)
 
   // ── Rolle bestimmen (echter Rollenname aus der Datenbank) ───────────────
   const roleName = myRoleName ?? (isSuperAdmin ? 'Super-Admin' : hasRole ? 'Mitarbeiter' : 'Gast')
@@ -186,12 +401,24 @@ export default function Dashboard() {
                     colorClass="bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100"
                   />
                 ))}
+
+                {/* Kontaktarten-Button */}
+                <button
+                  onClick={() => setContactTypesOpen(true)}
+                  className="flex items-center gap-2.5 px-4 py-3 rounded-lg text-sm font-medium transition-all hover:scale-[1.02] hover:shadow-md border bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100"
+                >
+                  <Tag className="h-4 w-4 flex-shrink-0" />
+                  Kontaktarten
+                </button>
               </div>
             </div>
 
           </CardContent>
         </Card>
       )}
+
+      {/* ── Kontaktarten-Dialog ───────────────────────────────────────────── */}
+      <ContactTypesDialog open={contactTypesOpen} onClose={() => setContactTypesOpen(false)} />
     </div>
   )
 }

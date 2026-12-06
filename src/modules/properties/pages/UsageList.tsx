@@ -361,21 +361,6 @@ export default function UsageList() {
           ))}
         </div>
 
-        {/* Filter-Reset – nur wenn mindestens ein Filter aktiv */}
-        {(filter !== 'all' || hideUnlimited || colorFilter.green || colorFilter.yellow || colorFilter.red || search) && (
-          <button
-            onClick={() => {
-              setFilter('all')
-              setHideUnlimited(false)
-              setColorFilter({ green: false, yellow: false, red: false })
-              setSearch('')
-            }}
-            className="h-9 px-3 rounded-md border border-gray-300 text-xs text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors whitespace-nowrap ml-1"
-            title="Alle Filter zurücksetzen"
-          >
-            ✕ Zurücksetzen
-          </button>
-        )}
       </div>
 
       {/* Laden */}
