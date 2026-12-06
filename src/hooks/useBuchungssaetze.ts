@@ -110,7 +110,7 @@ export function useSaveBuchungssatz() {
         .eq('id', user?.id).maybeSingle()
       const creatorName = profile?.display_name
         || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
-        || user?.email || 'FLOX'
+        || 'FLOX'
 
       let bsId: string
 

@@ -8,7 +8,6 @@ async function getCurrentUserName(): Promise<string> {
     .eq('id', user?.id).maybeSingle()
   return profile?.display_name
     || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
-    || user?.email
     || 'Unbekannt'
 }
 
