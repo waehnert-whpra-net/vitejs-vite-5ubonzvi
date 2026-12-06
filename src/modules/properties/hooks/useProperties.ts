@@ -258,6 +258,41 @@ export function usePropertyUsages(unitId?: string) {
   })
 }
 
+export function usePropertyUsagesByContact(contactId?: string) {
+  return useQuery({
+    queryKey: ['property_usages_by_contact', contactId],
+    enabled: !!contactId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('property_usages')
+        .select(`
+          *,
+          unit:property_units(id, name, short_code, color)
+        `)
+        .eq('contact_id', contactId!)
+        .order('date_from', { ascending: false })
+      if (error) throw error
+      return (data as unknown) as PropertyUsage[]
+    }
+  })
+}
+
+export function useGroupUsagesByContact(contactId?: string) {
+  return useQuery({
+    queryKey: ['group_usages_by_contact', contactId],
+    enabled: !!contactId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('group_usages')
+        .select('id, name, date_from, date_to, is_active')
+        .eq('contact_id', contactId!)
+        .order('date_from', { ascending: false })
+      if (error) throw error
+      return data as Pick<GroupUsage, 'id' | 'name' | 'date_from' | 'date_to' | 'is_active'>[]
+    }
+  })
+}
+
 export function usePropertyUsage(id: string) {
   return useQuery({
     queryKey: ['property_usage', id],

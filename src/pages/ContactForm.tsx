@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useContact, useContactTypes, useSalutations, useContactSearch, useDeleteContact } from '@/hooks/useContacts'
 import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
+import { usePropertyUsagesByContact, useGroupUsagesByContact } from '@/modules/properties/hooks/useProperties'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import { ArrowLeft, Save, Plus, Trash2, UserPlus, Search, Loader2 } from 'lucide-react'
 
 // Typen
@@ -116,6 +118,11 @@ export default function ContactForm() {
   const { data: contactTypes } = useContactTypes()
   const { data: salutations } = useSalutations()
   const deleteContact = useDeleteContact()
+
+  // Nutzungen des Kontakts
+  const [showOnlyActiveUsages, setShowOnlyActiveUsages] = useState(true)
+  const { data: contactUsages = [] } = usePropertyUsagesByContact(isEdit ? id : undefined)
+  const { data: contactGroupUsages = [] } = useGroupUsagesByContact(isEdit ? id : undefined)
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -639,6 +646,89 @@ export default function ContactForm() {
             </CardContent>
           </Card>
         )}
+
+        {/* ── Nutzungen des Kontakts ── */}
+        {isEdit && (() => {
+          const today = new Date().toISOString().slice(0, 10)
+          const filteredUsages = showOnlyActiveUsages
+            ? contactUsages.filter(u => u.is_active && (!u.date_to || u.date_to >= today))
+            : contactUsages
+          const filteredGroupUsages = showOnlyActiveUsages
+            ? contactGroupUsages.filter(u => u.is_active && (!u.date_to || u.date_to >= today))
+            : contactGroupUsages
+          const totalCount = contactUsages.length + contactGroupUsages.length
+          const filteredCount = filteredUsages.length + filteredGroupUsages.length
+
+          return (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Nutzungen</CardTitle>
+                  <div className="flex items-center gap-2 text-sm text-gray-500">
+                    <span>Nur aktuelle</span>
+                    <Switch
+                      checked={showOnlyActiveUsages}
+                      onCheckedChange={setShowOnlyActiveUsages}
+                    />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {filteredCount === 0 ? (
+                  <p className="text-sm text-gray-400">
+                    {totalCount === 0 ? 'Keine Nutzungen vorhanden.' : 'Keine aktuellen Nutzungen.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredGroupUsages.map(gu => (
+                      <button
+                        key={gu.id}
+                        type="button"
+                        onClick={() => navigate(`/properties/group-usages/${gu.id}/edit`)}
+                        className="w-full text-left p-3 rounded-md border border-purple-200 bg-purple-50 hover:bg-purple-100 transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs text-purple-500 font-medium uppercase tracking-wide mb-0.5">Gastro Event</div>
+                            <div className="text-sm font-medium text-gray-800">{gu.name}</div>
+                          </div>
+                          <div className="text-xs text-gray-400 text-right">
+                            {gu.date_from ? new Date(gu.date_from).toLocaleDateString('de-DE') : '–'}
+                            {gu.date_to ? ` – ${new Date(gu.date_to).toLocaleDateString('de-DE')}` : ''}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                    {filteredUsages.map(u => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => navigate(`/properties/usages/${u.id}/edit`)}
+                        className="w-full text-left p-3 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-0.5">Einzelnutzung</div>
+                            <div className="text-sm font-medium text-gray-800">
+                              {(u.unit as any)?.name ?? 'Einheit unbekannt'}
+                              {(u.unit as any)?.short_code && (
+                                <span className="ml-1.5 text-xs text-gray-400">({(u.unit as any).short_code})</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-xs text-gray-400 text-right">
+                            {u.date_from ? new Date(u.date_from).toLocaleDateString('de-DE') : '–'}
+                            {u.date_to ? ` – ${new Date(u.date_to).toLocaleDateString('de-DE')}` : ''}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })()}
 
         {/* ── Persönliche Daten (nur für Personen) ── */}
         {!form.is_company && (
