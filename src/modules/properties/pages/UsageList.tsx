@@ -73,12 +73,14 @@ export default function UsageList() {
   const [search, setSearch] = useState(() => sessionStorage.getItem('usageList_search') ?? '')
   const [filter, setFilter] = useState<'all' | 'current' | 'future'>(() => (sessionStorage.getItem('usageList_filter') as 'all' | 'current' | 'future') ?? 'all')
   const [hideUnlimited, setHideUnlimited] = useState(() => sessionStorage.getItem('usageList_hideUnlimited') === 'true')
-  const [colorFilter, setColorFilter] = useState<'all' | 'green' | 'yellow' | 'red'>(() => (sessionStorage.getItem('usageList_colorFilter') as any) ?? 'all')
+  const [colorFilter, setColorFilter] = useState<{ green: boolean; yellow: boolean; red: boolean }>(() => {
+    try { return JSON.parse(sessionStorage.getItem('usageList_colorFilter') ?? '{}') } catch { return {} }
+  })
 
   useEffect(() => { sessionStorage.setItem('usageList_search', search) }, [search])
   useEffect(() => { sessionStorage.setItem('usageList_filter', filter) }, [filter])
   useEffect(() => { sessionStorage.setItem('usageList_hideUnlimited', String(hideUnlimited)) }, [hideUnlimited])
-  useEffect(() => { sessionStorage.setItem('usageList_colorFilter', colorFilter) }, [colorFilter])
+  useEffect(() => { sessionStorage.setItem('usageList_colorFilter', JSON.stringify(colorFilter)) }, [colorFilter])
 
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
@@ -121,9 +123,10 @@ export default function UsageList() {
     if (hideUnlimited && u.is_unlimited) return false
     if (filter === 'current') return getUsageState(u) === 'current'
     if (filter === 'future') return getUsageState(u) === 'future'
-    if (colorFilter !== 'all') {
+    const anyColorActive = colorFilter.green || colorFilter.yellow || colorFilter.red
+    if (anyColorActive) {
       const c = getColor(u.is_firmly_booked, usageAngebotMap[u.id] ?? null)
-      if (c !== colorFilter) return false
+      if (!colorFilter[c]) return false
     }
     return true
   }) ?? []
@@ -276,40 +279,41 @@ export default function UsageList() {
               : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
           }`}
         >
-          Zukünftig
+          Zukünftig genutzt
         </button>
         <button
           onClick={() => setHideUnlimited(v => !v)}
-          title="Unbefristete Nutzungen ausblenden"
-          className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors ${
+          className={`h-9 px-3 rounded-md border text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
             hideUnlimited
               ? 'bg-gray-600 border-gray-600 text-white'
               : 'border-gray-300 text-gray-600 hover:border-gray-400 bg-white'
           }`}
         >
           <Infinity className="h-3.5 w-3.5" />
+          {hideUnlimited ? 'nicht anzeigen' : 'anzeigen'}
         </button>
 
-        {/* Farbfilter */}
+        {/* Farbfilter – kumulativ */}
         <div className="flex items-center gap-1 ml-1">
-          {(['all', 'green', 'yellow', 'red'] as const).map(c => (
+          {(['green', 'yellow', 'red'] as const).map(c => (
             <button
               key={c}
-              onClick={() => setColorFilter(c)}
-              title={c === 'all' ? 'Alle Farben' : c === 'green' ? 'Fest gebucht' : c === 'yellow' ? 'Angebot vorhanden' : 'Kein/altes Angebot'}
-              className={`h-9 w-9 rounded-md border flex items-center justify-center transition-colors ${
-                colorFilter === c ? 'ring-2 ring-offset-1 ring-gray-400' : ''
-              } ${
-                c === 'all' ? 'bg-white border-gray-300 hover:border-gray-400' :
-                c === 'green' ? 'bg-green-100 border-green-300 hover:bg-green-200' :
-                c === 'yellow' ? 'bg-yellow-100 border-yellow-300 hover:bg-yellow-200' :
-                'bg-red-100 border-red-300 hover:bg-red-200'
+              onClick={() => setColorFilter(prev => ({ ...prev, [c]: !prev[c] }))}
+              title={c === 'green' ? 'Fest gebucht' : c === 'yellow' ? 'Angebot vorhanden' : 'Kein/altes Angebot'}
+              className={`h-9 px-3 rounded-md border flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                colorFilter[c]
+                  ? c === 'green' ? 'bg-green-200 border-green-400 text-green-800'
+                    : c === 'yellow' ? 'bg-yellow-200 border-yellow-400 text-yellow-800'
+                    : 'bg-red-200 border-red-400 text-red-800'
+                  : c === 'green' ? 'bg-green-50 border-green-200 text-green-600 hover:bg-green-100'
+                    : c === 'yellow' ? 'bg-yellow-50 border-yellow-200 text-yellow-600 hover:bg-yellow-100'
+                    : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100'
               }`}
             >
-              {c === 'all'
-                ? <span className="text-xs text-gray-500 font-medium">∗</span>
-                : <span className={`w-3 h-3 rounded-full ${c === 'green' ? 'bg-green-500' : c === 'yellow' ? 'bg-yellow-500' : 'bg-red-500'}`} />
-              }
+              <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                c === 'green' ? 'bg-green-500' : c === 'yellow' ? 'bg-yellow-500' : 'bg-red-500'
+              }`} />
+              {c === 'green' ? 'Grün' : c === 'yellow' ? 'Gelb' : 'Rot'}
             </button>
           ))}
         </div>
