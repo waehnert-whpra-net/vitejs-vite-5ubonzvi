@@ -57,12 +57,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const allUsages = allUsagesResult ?? []
   const contacts = contactsResult?.data ?? []
 
-  // Ermittelt ob die gewählte Einheit eine Raumeinheit ist (max_users statt Betten)
-  const selectedUnit = units.find(u => u.id === form.unit_id)
-  const unitHasBeds = (selectedUnit?.max_persons ?? 0) > 0
-  const unitHasUsers = !unitHasBeds && (selectedUnit?.max_users ?? 0) > 0
-  const unitMaxUsers = selectedUnit?.max_users ?? 0
-
   const { data: employees = [] } = useEmployeeContacts()
   const { data: appSettings } = useAppSettings(['default_documents_folder'])
   const baseFolder = appSettings?.default_documents_folder ?? ''
@@ -140,6 +134,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       ? { ...emptyForm, ...restoredForm, contact_id: newContactId ?? restoredForm.contact_id }
       : emptyForm
   )
+
+  // Ermittelt ob die gewählte Einheit eine Raumeinheit ist (max_users statt Betten)
+  const selectedUnit = units.find(u => u.id === form.unit_id)
+  const unitHasBeds = (selectedUnit?.max_persons ?? 0) > 0
+  const unitHasUsers = !unitHasBeds && (selectedUnit?.max_users ?? 0) > 0
+  const unitMaxUsers = selectedUnit?.max_users ?? 0
 
   // Saunameister: Sauna-Einheit automatisch vorauswählen (neue Nutzung)
   useEffect(() => {
