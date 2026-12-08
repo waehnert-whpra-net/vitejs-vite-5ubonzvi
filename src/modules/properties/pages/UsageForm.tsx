@@ -57,6 +57,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const allUsages = allUsagesResult ?? []
   const contacts = contactsResult?.data ?? []
 
+  // Ermittelt ob die gewählte Einheit eine Raumeinheit ist (max_users statt Betten)
+  const selectedUnit = units.find(u => u.id === form.unit_id)
+  const unitHasBeds = (selectedUnit?.max_persons ?? 0) > 0
+  const unitHasUsers = !unitHasBeds && (selectedUnit?.max_users ?? 0) > 0
+  const unitMaxUsers = selectedUnit?.max_users ?? 0
+
   const { data: employees = [] } = useEmployeeContacts()
   const { data: appSettings } = useAppSettings(['default_documents_folder'])
   const baseFolder = appSettings?.default_documents_folder ?? ''
@@ -731,7 +737,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               <div className="mt-1 px-3 py-2 rounded-md border border-green-200 bg-green-50 text-green-800 font-medium text-sm min-h-10 flex items-center">
                 {calcRent() ? `${calcRent().replace('.', ',')} €` : '–'}
               </div>
-              {form.rental_period === 'pro Tag und Person' && (
+              {form.rental_period === 'pro Tag und Person' && !unitHasUsers && (
                 <p className="text-xs text-gray-400 mt-1">
                   Kinder zählen mit halbem Satz · Erw. {form.adults_count || 0} + Kinder {form.children_count || 0} × 0,5 = {(
                     (parseInt(form.adults_count) || 0) + (parseInt(form.children_count) || 0) * 0.5
@@ -753,18 +759,42 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         <Card>
           <CardHeader><CardTitle className="text-lg">Personen</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Erwachsene (14–90)</Label>
-                <Input className="mt-1" type="number" min="0"
-                  value={form.adults_count} onChange={e => set('adults_count', e.target.value)} />
+            {unitHasUsers ? (
+              /* Raumeinheit (z. B. Sauna): nur Nutzeranzahl */
+              <div className="max-w-xs">
+                <Label>
+                  Anzahl Nutzer
+                  {unitMaxUsers > 0 && (
+                    <span className="text-gray-400 font-normal ml-1">(max. {unitMaxUsers})</span>
+                  )}
+                </Label>
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min="0"
+                  max={unitMaxUsers > 0 ? unitMaxUsers : undefined}
+                  value={form.adults_count}
+                  onChange={e => set('adults_count', e.target.value)}
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Diese Einheit wird nach Nutzerzahl (nicht Betten) abgerechnet.
+                </p>
               </div>
-              <div>
-                <Label>Kinder (4–13)</Label>
-                <Input className="mt-1" type="number" min="0"
-                  value={form.children_count} onChange={e => set('children_count', e.target.value)} />
+            ) : (
+              /* Betten-Einheit: Erwachsene + Kinder */
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Erwachsene (14–90)</Label>
+                  <Input className="mt-1" type="number" min="0"
+                    value={form.adults_count} onChange={e => set('adults_count', e.target.value)} />
+                </div>
+                <div>
+                  <Label>Kinder (4–13)</Label>
+                  <Input className="mt-1" type="number" min="0"
+                    value={form.children_count} onChange={e => set('children_count', e.target.value)} />
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
 

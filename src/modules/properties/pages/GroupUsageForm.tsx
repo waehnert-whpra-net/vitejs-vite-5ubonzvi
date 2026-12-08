@@ -166,7 +166,8 @@ export default function GroupUsageForm() {
       } else {
         const hasBeds = (unit.max_persons ?? 0) > 0
         next.set(unit.id, {
-          adults: hasBeds ? (unit.max_persons ?? 0) : (unit.max_users ?? 0),
+          // Betten-Einheit: mit max_persons vorbelegen; Raumeinheit: mit 1 starten (nicht mit max_users)
+          adults: hasBeds ? (unit.max_persons ?? 0) : 1,
           children: 0,
           extraBeds: 0,
         })
@@ -182,7 +183,11 @@ export default function GroupUsageForm() {
       const cur = next.get(unitId)
       if (!cur) return next
 
-      const maxTotal = unit.max_extra_beds ?? unit.max_persons ?? 0
+      const hasBeds = (unit.max_persons ?? 0) > 0
+      // Betten-Einheit: maxTotal = max_extra_beds (oder max_persons); Raumeinheit: max_users
+      const maxTotal = hasBeds
+        ? (unit.max_extra_beds ?? unit.max_persons ?? 0)
+        : (unit.max_users ?? 0)
       const maxExtra = (unit.max_extra_beds ?? 0) - (unit.max_persons ?? 0)
 
       const updated = { ...cur, [field]: Math.max(0, value) }
@@ -190,12 +195,13 @@ export default function GroupUsageForm() {
       // Aufbettungen dürfen die Differenz (max_extra_beds - max_persons) nicht überschreiten
       updated.extraBeds = Math.min(updated.extraBeds, Math.max(0, maxExtra))
 
-      // Summe aller drei darf maxTotal nicht überschreiten
-      const total = updated.adults + updated.children + updated.extraBeds
-      if (total > maxTotal) {
-        // Aktuell geändertes Feld reduzieren
-        const overflow = total - maxTotal
-        updated[field] = Math.max(0, updated[field] - overflow)
+      // Summe aller darf maxTotal nicht überschreiten (nur wenn maxTotal > 0 definiert)
+      if (maxTotal > 0) {
+        const total = updated.adults + updated.children + updated.extraBeds
+        if (total > maxTotal) {
+          const overflow = total - maxTotal
+          updated[field] = Math.max(0, updated[field] - overflow)
+        }
       }
 
       next.set(unitId, updated)
@@ -946,7 +952,7 @@ export default function GroupUsageForm() {
                                   ? `Max. ${maxUsers} Personen`
                                   : 'Keine Kapazität definiert'
                               }
-                              {' '}— Summe: {persons.adults + persons.children + persons.extraBeds} / {maxTotal}
+                              {maxTotal > 0 && <>{' '}— {hasBeds ? `Summe: ${persons.adults + persons.children + persons.extraBeds}` : `${persons.adults}`} / {maxTotal}</>}
                             </p>
 
                             {/* Betten-Einheit: Erwachsene + Kinder */}
