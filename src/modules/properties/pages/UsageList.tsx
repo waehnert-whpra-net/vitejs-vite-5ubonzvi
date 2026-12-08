@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog, User } from 'lucide-react'
 
 // ─── Kompakter Angebot-Status-Badge (für erste Zeile) ────────────────────────
 function AngebotBadge({ lastAngebotDate, isFirmlyBooked }: {
@@ -285,8 +285,12 @@ export default function UsageList() {
             <UsersRound className="h-4 w-4" />
             Neues Gastro-Event
           </Button>
-          <Button onClick={() => navigate('/properties/usages/new')} className="gap-2">
-            <Plus className="h-4 w-4" />
+          <Button
+            variant="outline"
+            onClick={() => navigate('/properties/usages/new')}
+            className="gap-2 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+          >
+            <User className="h-4 w-4" />
             Neue Nutzung
           </Button>
         </div>

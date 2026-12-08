@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import CreateDocumentDialog from '@/components/CreateDocumentDialog'
-import { Plus, Pencil, Trash2, Search, DoorOpen, Users, Maximize2, FileText } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, DoorOpen, Users, Maximize2, FileText, Home } from 'lucide-react'
 import type { PropertyUnit } from '@/modules/properties/hooks/useProperties'
 
 export default function UnitList() {
@@ -47,8 +47,12 @@ export default function UnitList() {
           <h1 className="text-3xl font-bold text-gray-900">Einheiten</h1>
           <p className="text-gray-500 mt-1">{filtered.length} Einheiten</p>
         </div>
-        <Button onClick={() => navigate('/properties/units/new')} className="gap-2">
-          <Plus className="h-4 w-4" />
+        <Button
+          variant="outline"
+          onClick={() => navigate('/properties/units/new')}
+          className="gap-2 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+        >
+          <Home className="h-4 w-4" />
           Neue Einheit
         </Button>
       </div>
