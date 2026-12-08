@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useRoleImpersonation, ROLE_PERMISSIONS } from '@/contexts/RoleImpersonationContext'
 
 export function usePermissions() {
   return useQuery({
@@ -16,19 +17,9 @@ export function usePermissions() {
   })
 }
 
-export function useIsAdmin() {
-  const { data: permissions } = usePermissions()
-  return permissions?.contacts?.can_delete === true
-}
-
-// Darf Stammdaten (Einheiten, Nutzungen, Kontakte) bearbeiten.
-// Admin (can_delete) UND Manager (can_write ohne can_delete) → true
-export function useCanWrite() {
-  const { data: permissions } = usePermissions()
-  return !!(permissions?.contacts?.can_write || permissions?.contacts?.can_delete)
-}
-
-export function useIsSuperAdmin() {
+/** Reale Super-Admin-Prüfung – nie von Rollenvorschau beeinflusst.
+ *  Wird intern für den Rollenvorschau-Selector im Header verwendet. */
+export function useRealIsSuperAdmin() {
   return useQuery({
     queryKey: ['is_super_admin'],
     queryFn: async () => {
@@ -43,9 +34,33 @@ export function useIsSuperAdmin() {
   })
 }
 
+export function useIsAdmin() {
+  const { impersonatedRole } = useRoleImpersonation()
+  const { data: permissions } = usePermissions()
+  if (impersonatedRole) return ROLE_PERMISSIONS[impersonatedRole].isAdmin
+  return permissions?.contacts?.can_delete === true
+}
+
+// Darf Stammdaten (Einheiten, Nutzungen, Kontakte) bearbeiten.
+// Admin (can_delete) UND Manager (can_write ohne can_delete) → true
+export function useCanWrite() {
+  const { impersonatedRole } = useRoleImpersonation()
+  const { data: permissions } = usePermissions()
+  if (impersonatedRole) return ROLE_PERMISSIONS[impersonatedRole].canWrite
+  return !!(permissions?.contacts?.can_write || permissions?.contacts?.can_delete)
+}
+
+export function useIsSuperAdmin() {
+  const { impersonatedRole } = useRoleImpersonation()
+  const query = useRealIsSuperAdmin()
+  if (impersonatedRole !== null) return { ...query, data: false }
+  return query
+}
+
 // Name der Rolle des aktuellen Nutzers (z. B. "Manager"), null wenn keine Rolle vergeben ist.
 export function useMyRoleName() {
-  return useQuery({
+  const { impersonatedRole } = useRoleImpersonation()
+  const query = useQuery({
     queryKey: ['my_role_name'],
     queryFn: async () => {
       const { data: userData } = await supabase.auth.getUser()
@@ -60,6 +75,8 @@ export function useMyRoleName() {
       return ((data?.[0] as any)?.role?.name as string | undefined) ?? null
     }
   })
+  if (impersonatedRole !== null) return { ...query, data: impersonatedRole }
+  return query
 }
 
 // Prüft, ob dem aktuellen Nutzer überhaupt eine Rolle zugewiesen ist.

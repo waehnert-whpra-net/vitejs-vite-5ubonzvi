@@ -1,9 +1,10 @@
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
-import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, MoreHorizontal, ChevronDown, ChevronRight, ShieldCheck, Wrench, BookOpen, Receipt } from 'lucide-react'
+import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, MoreHorizontal, ChevronDown, ChevronRight, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
-import { useIsAdmin, useIsSuperAdmin, useHasRole } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin } from '@/hooks/usePermissions'
+import { useRoleImpersonation, type ImpersonatedRole } from '@/contexts/RoleImpersonationContext'
 import nafLogo from '@/assets/naf-logo.png'
 
 const ACCOUNTING_ITEMS = [
@@ -25,7 +26,23 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [buchOpen, setBuchOpen] = useState(false)
+  const [rolePickerOpen, setRolePickerOpen] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
+  const rolePickerRef = useRef<HTMLDivElement>(null)
+
+  // Rollenvorschau
+  const { impersonatedRole, setImpersonatedRole } = useRoleImpersonation()
+  const { data: realPermissions } = usePermissions()          // nie durch Vorschau beeinflusst
+  const { data: realIsSuperAdmin } = useRealIsSuperAdmin()    // dito
+  const realIsAdmin = realPermissions?.contacts?.can_delete === true
+
+  // Welche Rollen darf der aktuelle Nutzer simulieren?
+  const impersonatableRoles: ImpersonatedRole[] = realIsSuperAdmin
+    ? ['Admin', 'Manager', 'Lesezugriff']
+    : realIsAdmin
+      ? ['Manager', 'Lesezugriff']
+      : []
+  const canImpersonate = impersonatableRoles.length > 0
 
   const navItems = [
     { path: '/dashboard',           label: 'Dashboard',  icon: LayoutDashboard },
@@ -51,6 +68,9 @@ export default function Layout() {
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
         setMoreOpen(false)
         setBuchOpen(false)
+      }
+      if (rolePickerRef.current && !rolePickerRef.current.contains(e.target as Node)) {
+        setRolePickerOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -144,6 +164,73 @@ export default function Layout() {
 
           <div className="flex items-center gap-3">
             <span className="hidden md:block text-sm text-gray-500 truncate max-w-48">{user?.email}</span>
+
+            {/* Rollenvorschau-Selector — nur für Admin / Super-Admin */}
+            {canImpersonate && (
+              <div className="relative" ref={rolePickerRef}>
+                {impersonatedRole ? (
+                  /* Aktive Vorschau: Amber-Badge mit Exit-Button */
+                  <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-300 text-amber-800 rounded-md px-2 py-1 text-xs font-medium">
+                    <Eye className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <span
+                      className="cursor-pointer hover:underline"
+                      onClick={() => setRolePickerOpen(!rolePickerOpen)}
+                      title="Rolle wechseln"
+                    >
+                      {impersonatedRole}
+                    </span>
+                    <button
+                      onClick={() => { setImpersonatedRole(null); setRolePickerOpen(false) }}
+                      className="ml-1 hover:text-amber-900"
+                      title="Rollenvorschau beenden"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  /* Inaktiv: kleiner Eye-Button */
+                  <button
+                    onClick={() => setRolePickerOpen(!rolePickerOpen)}
+                    className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                    title="Als andere Rolle anzeigen"
+                  >
+                    <EyeOff className="h-3.5 w-3.5" />
+                    <span className="hidden lg:inline">Rollenansicht</span>
+                  </button>
+                )}
+
+                {/* Dropdown */}
+                {rolePickerOpen && (
+                  <div className="absolute right-0 mt-1 w-48 bg-white border rounded-md shadow-lg py-1 z-50">
+                    <p className="px-3 py-1.5 text-xs font-medium text-gray-400 uppercase tracking-wide border-b mb-1">
+                      Rolle simulieren
+                    </p>
+                    {impersonatedRole && (
+                      <button
+                        onClick={() => { setImpersonatedRole(null); setRolePickerOpen(false) }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 hover:bg-gray-50 font-medium"
+                      >
+                        <EyeOff className="h-4 w-4 text-gray-400" />
+                        Eigene Rolle
+                      </button>
+                    )}
+                    {impersonatableRoles.map(role => (
+                      <button
+                        key={role}
+                        onClick={() => { setImpersonatedRole(role); setRolePickerOpen(false) }}
+                        className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-amber-50 hover:text-amber-800 ${
+                          impersonatedRole === role ? 'bg-amber-50 text-amber-800 font-medium' : 'text-gray-700'
+                        }`}
+                      >
+                        <Eye className="h-4 w-4 text-amber-500" />
+                        {role}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <Button
               variant="ghost"
               size="icon"
@@ -198,6 +285,28 @@ export default function Layout() {
           </div>
         )}
       </header>
+
+      {/* Rollenvorschau-Banner */}
+      {impersonatedRole && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-between">
+          <span className="text-sm text-amber-800 flex items-center gap-2">
+            <Eye className="h-4 w-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Rollenvorschau aktiv:</strong> Du siehst die App als{' '}
+              <strong>{impersonatedRole}</strong>. Datenbankzugriffe laufen weiterhin
+              mit deinen echten Rechten.
+            </span>
+          </span>
+          <button
+            onClick={() => setImpersonatedRole(null)}
+            className="text-xs text-amber-700 hover:text-amber-900 hover:underline flex items-center gap-1 ml-4 shrink-0"
+          >
+            <X className="h-3 w-3" />
+            Beenden
+          </button>
+        </div>
+      )}
+
       <main><Outlet /></main>
     </div>
   )

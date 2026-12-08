@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { RoleImpersonationProvider } from '@/contexts/RoleImpersonationContext'
 import { needsSetPassword } from '@/lib/captureAuthFlow'
 import { useAuth } from '@/hooks/useAuth'
 import { useHasRole } from '@/hooks/usePermissions'
@@ -148,7 +149,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppRoutes />
+      <RoleImpersonationProvider>
+        <AppRoutes />
+      </RoleImpersonationProvider>
     </QueryClientProvider>
   )
 }
