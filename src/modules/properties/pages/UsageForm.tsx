@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
-import { useIsAdmin, useCanWrite } from '@/hooks/usePermissions'
+import { useIsAdmin, useCanWrite, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
+import { SAUNA_UNIT_NAME } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -48,6 +49,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const saveUsage = useSavePropertyUsage()
   const isAdmin = useIsAdmin()
   const canWrite = useCanWrite()
+  const isSaunameister = useIsSaunameister()
+  const { data: myProfile } = useMyProfile()
   const isReadOnly = !canWrite
 
   const units = unitsResult ?? []
@@ -131,6 +134,17 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       ? { ...emptyForm, ...restoredForm, contact_id: newContactId ?? restoredForm.contact_id }
       : emptyForm
   )
+
+  // Saunameister: Sauna-Einheit automatisch vorauswählen (neue Nutzung)
+  useEffect(() => {
+    if (!isSaunameister || isEdit || !units.length) return
+    const saunaUnit = units.find(u => u.name === SAUNA_UNIT_NAME)
+    if (saunaUnit) setForm(prev => ({ ...prev, unit_id: saunaUnit.id }))
+  }, [isSaunameister, isEdit, units])
+
+  // Saunameister: Kann nur eigene Nutzungen bearbeiten
+  const isSaunaOwnUsage = !isEdit || (existing as any)?.created_by_user_id === myProfile?.id
+  const isSaunaReadOnly = isSaunameister && !isSaunaOwnUsage
 
   useEffect(() => {
     if (!existing) return
@@ -388,6 +402,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   </div>
 </div>
 
+      {isSaunaReadOnly && (
+        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-md text-sm">
+          Diese Nutzung wurde von einer anderen Person angelegt. Sie können sie nur lesen, nicht bearbeiten.
+        </div>
+      )}
+
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-md text-sm">
           {error}
@@ -450,14 +470,16 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                     >
                       ✅ {getUnitName(form.unit_id)}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => set('unit_id', '')}
-                      className="text-gray-400 hover:text-red-500 transition-colors"
-                      title="Einheit entfernen"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                    {!isSaunameister && (
+                      <button
+                        type="button"
+                        onClick={() => set('unit_id', '')}
+                        className="text-gray-400 hover:text-red-500 transition-colors"
+                        title="Einheit entfernen"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 )}
                 {!form.unit_id && unitSearch && (
@@ -991,16 +1013,16 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         {/* Speichern */}
         <div className="flex justify-end gap-3 pb-6">
           <div className="flex items-center gap-3">
-            {isReadOnly && (
+            {(isReadOnly || isSaunaReadOnly) && (
               <span className="text-sm text-amber-600 flex items-center gap-1.5">
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                Keine Schreibberechtigung
+                {isSaunaReadOnly ? 'Nur lesen' : 'Keine Schreibberechtigung'}
               </span>
             )}
             <Button variant="outline" onClick={() => navigate('/properties/usages')}>
-              {isReadOnly ? 'Schließen' : 'Abbrechen'}
+              {(isReadOnly || isSaunaReadOnly) ? 'Schließen' : 'Abbrechen'}
             </Button>
-            {!isReadOnly && (
+            {!isReadOnly && !isSaunaReadOnly && (
               <Button onClick={handleSave} disabled={saving} className="gap-2">
                 <Save className="h-4 w-4" />
                 {saving ? 'Wird gespeichert...' : 'Nutzung speichern'}

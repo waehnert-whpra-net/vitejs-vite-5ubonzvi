@@ -43,6 +43,7 @@ export function useIsAdmin() {
 
 // Darf Stammdaten (Einheiten, Nutzungen, Kontakte) bearbeiten.
 // Admin (can_delete) UND Manager (can_write ohne can_delete) → true
+// Saunameister: kann schreiben (eigene Nutzungen), wird hier als true behandelt
 export function useCanWrite() {
   const { impersonatedRole } = useRoleImpersonation()
   const { data: permissions } = usePermissions()
@@ -55,6 +56,12 @@ export function useIsSuperAdmin() {
   const query = useRealIsSuperAdmin()
   if (impersonatedRole !== null) return { ...query, data: false }
   return query
+}
+
+/** Gibt true zurück wenn der aktuelle Nutzer (oder die simulierte Rolle) Saunameister ist */
+export function useIsSaunameister() {
+  const { data: roleName } = useMyRoleName()
+  return roleName === 'Saunameister'
 }
 
 // Name der Rolle des aktuellen Nutzers (z. B. "Manager"), null wenn keine Rolle vergeben ist.
@@ -95,6 +102,35 @@ export function useHasRole() {
         .maybeSingle()
       if (error) throw error
       return !!data
+    }
+  })
+}
+
+/** Profil des aktuell eingeloggten Nutzers (Name, E-Mail).
+ *  Wird im Header für die Namensanzeige genutzt. */
+export function useMyProfile() {
+  return useQuery({
+    queryKey: ['my_profile'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return null
+      const { data: profile } = await supabase
+        .from('user_profiles')
+        .select('first_name, last_name, display_name')
+        .eq('id', user.id)
+        .maybeSingle()
+      const displayName = profile?.display_name
+        || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
+        || user.user_metadata?.full_name
+        || user.user_metadata?.name
+        || null
+      return {
+        id: user.id,
+        email: user.email ?? null,
+        displayName,
+        firstName: profile?.first_name ?? null,
+        lastName: profile?.last_name ?? null,
+      }
     }
   })
 }

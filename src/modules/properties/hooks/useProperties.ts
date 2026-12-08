@@ -105,6 +105,7 @@ export type PropertyUsage = {
   updated_at?: string
   created_by_name?: string | null
   updated_by_name?: string | null
+  created_by_user_id?: string | null
   group_usage_id?: string | null
   unit?: PropertyUnit
   contact?: {
@@ -341,7 +342,13 @@ export function useSavePropertyUsage() {
           .from('property_usages').update({ ...data, updated_by_name: userName, updated_at: new Date().toISOString() }).eq('id', data.id)
         if (error) throw error
       } else {
-        const { error } = await supabase.from('property_usages').insert({ ...data, created_by_name: userName, updated_by_name: userName })
+        const { data: { user } } = await supabase.auth.getUser()
+        const { error } = await supabase.from('property_usages').insert({
+          ...data,
+          created_by_name: userName,
+          updated_by_name: userName,
+          created_by_user_id: user?.id ?? null,
+        })
         if (error) throw error
       }
     },

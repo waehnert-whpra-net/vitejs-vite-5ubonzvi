@@ -4,7 +4,8 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import { usePropertyUsages, useGroupUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
-import { useIsAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSaunameister } from '@/hooks/usePermissions'
+import { SAUNA_UNIT_NAME } from '@/lib/constants'
 import { Card, CardContent } from '@/components/ui/card'
 
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -30,6 +31,7 @@ function addOneDay(dateStr: string): string {
 export default function CalendarView() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
+  const isSaunameister = useIsSaunameister()
   const { data: usages, isLoading: usagesLoading } = usePropertyUsages()
   const { data: groupUsages, isLoading: groupLoading } = useGroupUsages()
   const saveUsage = useSavePropertyUsage()
@@ -41,13 +43,20 @@ export default function CalendarView() {
   const isLoading = usagesLoading || groupLoading
 
   // IDs der Einzel-Nutzungen, die zu einem aktiven Gastroevent gehören → werden ausgeblendet
+  // Ausnahme: Saunameister sieht Sauna-Nutzungen auch wenn sie Teil eines GastroEvents sind
   const groupUsageChildIds = new Set<string>(
     (groupUsages ?? []).flatMap(g => (g.usages ?? []).map(u => u.id))
   )
 
-  // ── Einzel-Nutzungen (ohne Gastroevent-Kinder) ──────────────────────────────
+  // ── Einzel-Nutzungen ────────────────────────────────────────────────────────
+  // Saunameister: nur Sauna-Einheit, auch GastroEvent-Kinder anzeigen
+  // Normale User: GastroEvent-Kinder ausblenden (werden als GastroEvent-Block gezeigt)
   const individualEvents = (usages ?? [])
-    .filter(u => u.show_in_calendar && u.date_from && !groupUsageChildIds.has(u.id))
+    .filter(u => {
+      if (!u.show_in_calendar || !u.date_from) return false
+      if (isSaunameister) return u.unit?.name === SAUNA_UNIT_NAME
+      return !groupUsageChildIds.has(u.id)
+    })
     .map(u => {
       const contactName = u.contact
         ? u.contact.is_company
@@ -125,7 +134,8 @@ export default function CalendarView() {
       }
     })
 
-  const events = [...individualEvents, ...groupEvents]
+  // Saunameister sieht keine GastroEvent-Blöcke, nur die einzelne Sauna-Nutzung
+  const events = isSaunameister ? individualEvents : [...individualEvents, ...groupEvents]
 
   // ── Drag & Drop (nur für Einzel-Nutzungen) ──────────────────────────────────
   const handleEventDrop = async (info: any) => {

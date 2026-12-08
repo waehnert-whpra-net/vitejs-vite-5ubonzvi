@@ -3,7 +3,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, MoreHorizontal, ChevronDown, ChevronRight, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
-import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { useRoleImpersonation, type ImpersonatedRole } from '@/contexts/RoleImpersonationContext'
 import nafLogo from '@/assets/naf-logo.png'
 
@@ -23,6 +23,8 @@ export default function Layout() {
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
   const { data: hasRole } = useHasRole()
+  const isSaunameister = useIsSaunameister()
+  const { data: myProfile } = useMyProfile()
   const [menuOpen, setMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [buchOpen, setBuchOpen] = useState(false)
@@ -38,26 +40,34 @@ export default function Layout() {
 
   // Welche Rollen darf der aktuelle Nutzer simulieren?
   const impersonatableRoles: ImpersonatedRole[] = realIsSuperAdmin
-    ? ['Admin', 'Manager', 'Lesezugriff']
+    ? ['Admin', 'Manager', 'Lesezugriff', 'Saunameister']
     : realIsAdmin
-      ? ['Manager', 'Lesezugriff']
+      ? ['Manager', 'Lesezugriff', 'Saunameister']
       : []
   const canImpersonate = impersonatableRoles.length > 0
 
-  const navItems = [
-    { path: '/dashboard',           label: 'Dashboard',  icon: LayoutDashboard },
-    { path: '/properties/units',    label: 'Einheiten',  icon: Home },
-    { path: '/properties/usages',   label: 'Nutzungen',  icon: Users },
-    { path: '/calendar',            label: 'Kalender',   icon: CalendarDays },
-  ]
+  // Saunameister sieht nur Nutzungen und Kalender
+  const navItems = isSaunameister
+    ? [
+        { path: '/properties/usages', label: 'Nutzungen', icon: Users },
+        { path: '/calendar',          label: 'Kalender',  icon: CalendarDays },
+      ]
+    : [
+        { path: '/dashboard',           label: 'Dashboard',  icon: LayoutDashboard },
+        { path: '/properties/units',    label: 'Einheiten',  icon: Home },
+        { path: '/properties/usages',   label: 'Nutzungen',  icon: Users },
+        { path: '/calendar',            label: 'Kalender',   icon: CalendarDays },
+      ]
 
-  const moreItems = [
-    { path: '/contacts',            label: 'Kontakte',     icon: Users },
-    { path: '/properties/areas',    label: 'Bereiche',     icon: Home },
-    ...((isAdmin || isSuperAdmin) ? [{ path: '/users',              label: 'Nutzer & Rechte', icon: ShieldCheck }] : []),
-    ...((isAdmin || isSuperAdmin) ? [{ path: '/admin/data-cleanup', label: 'Datenbereinigung', icon: Wrench }] : []),
-    ...(isSuperAdmin              ? [{ path: '/setup',              label: 'Setup',            icon: Wrench }] : []),
-  ]
+  const moreItems = isSaunameister
+    ? []
+    : [
+        { path: '/contacts',            label: 'Kontakte',     icon: Users },
+        { path: '/properties/areas',    label: 'Bereiche',     icon: Home },
+        ...((isAdmin || isSuperAdmin) ? [{ path: '/users',              label: 'Nutzer & Rechte', icon: ShieldCheck }] : []),
+        ...((isAdmin || isSuperAdmin) ? [{ path: '/admin/data-cleanup', label: 'Datenbereinigung', icon: Wrench }] : []),
+        ...(isSuperAdmin              ? [{ path: '/setup',              label: 'Setup',            icon: Wrench }] : []),
+      ]
 
   const isActive = (path: string) => location.pathname.startsWith(path)
   const isAccountingActive = ACCOUNTING_ITEMS.some(i => isActive(i.path))
@@ -163,7 +173,9 @@ export default function Layout() {
           )}
 
           <div className="flex items-center gap-3">
-            <span className="hidden md:block text-sm text-gray-500 truncate max-w-48">{user?.email}</span>
+            <span className="hidden md:block text-sm text-gray-500 truncate max-w-48">
+              {myProfile?.displayName || user?.email}
+            </span>
 
             {/* Rollenvorschau-Selector — nur für Admin / Super-Admin */}
             {canImpersonate && (

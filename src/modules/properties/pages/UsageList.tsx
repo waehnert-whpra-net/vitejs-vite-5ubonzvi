@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog, User } from 'lucide-react'
+import { useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
+import { SAUNA_UNIT_NAME } from '@/lib/constants'
 
 // ─── Kompakter Angebot-Status-Badge (für erste Zeile) ────────────────────────
 function AngebotBadge({ lastAngebotDate, isFirmlyBooked }: {
@@ -84,6 +86,9 @@ export default function UsageList() {
   useEffect(() => { sessionStorage.setItem('usageList_filter', filter) }, [filter])
   useEffect(() => { sessionStorage.setItem('usageList_hideUnlimited', String(hideUnlimited)) }, [hideUnlimited])
   useEffect(() => { sessionStorage.setItem('usageList_colorFilter', JSON.stringify(colorFilter)) }, [colorFilter])
+
+  const isSaunameister = useIsSaunameister()
+  const { data: myProfile } = useMyProfile()
 
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
@@ -196,37 +201,53 @@ export default function UsageList() {
   const displayRows: DisplayRow[] = []
   const seenGroups = new Set<string>()
 
-  // Alle gefilterten Gastro-Events hinzufügen
-  for (const group of filteredGroupUsages) {
-    seenGroups.add(group.id)
-    const allUsages = (group as any).usages ?? []
-    const totals = allUsages.reduce(
-      (acc: any, u: any) => ({
-        adults: acc.adults + (u.adults_count ?? 0),
-        children: acc.children + (u.children_count ?? 0),
-        extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
-      }),
-      { adults: 0, children: 0, extraBeds: 0 }
-    )
-    displayRows.push({
-      kind: 'group',
-      groupId: group.id,
-      groupName: group.name,
-      groupNotes: (group as any).notes ?? null,
-      contact: (group as any).contact ?? null,
-      date_from: group.date_from,
-      date_to: group.date_to,
-      usages: allUsages,
-      totals,
-      firstUsage: allUsages[0] ?? null,
-    } as any)
-  }
-
-  // Dann alle gefilterten Einzel-Nutzungen (ohne Gastro-Event-Zugehörigkeit)
-  for (const usage of filtered) {
-    const gu = (usage as any).group_usage
-    if (!gu) {
+  if (isSaunameister) {
+    // Saunameister: nur Sauna-Nutzungen als Einzelzeilen (auch wenn Teil eines GastroEvents)
+    const allUsages = usages ?? []
+    for (const usage of allUsages) {
+      if (usage.unit?.name !== SAUNA_UNIT_NAME) continue
+      const matchesSearch = !search || (
+        (usage.unit?.name?.toLowerCase().includes(search.toLowerCase())) ||
+        (usage.notes?.toLowerCase().includes(search.toLowerCase()))
+      )
+      if (!matchesSearch) continue
+      if (filter === 'current' && getUsageState(usage) !== 'current') continue
+      if (filter === 'future' && getUsageState(usage) !== 'future') continue
       displayRows.push({ kind: 'regular', usage })
+    }
+  } else {
+    // Alle gefilterten Gastro-Events hinzufügen
+    for (const group of filteredGroupUsages) {
+      seenGroups.add(group.id)
+      const allUsages = (group as any).usages ?? []
+      const totals = allUsages.reduce(
+        (acc: any, u: any) => ({
+          adults: acc.adults + (u.adults_count ?? 0),
+          children: acc.children + (u.children_count ?? 0),
+          extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
+        }),
+        { adults: 0, children: 0, extraBeds: 0 }
+      )
+      displayRows.push({
+        kind: 'group',
+        groupId: group.id,
+        groupName: group.name,
+        groupNotes: (group as any).notes ?? null,
+        contact: (group as any).contact ?? null,
+        date_from: group.date_from,
+        date_to: group.date_to,
+        usages: allUsages,
+        totals,
+        firstUsage: allUsages[0] ?? null,
+      } as any)
+    }
+
+    // Dann alle gefilterten Einzel-Nutzungen (ohne Gastro-Event-Zugehörigkeit)
+    for (const usage of filtered) {
+      const gu = (usage as any).group_usage
+      if (!gu) {
+        displayRows.push({ kind: 'regular', usage })
+      }
     }
   }
 
@@ -277,14 +298,16 @@ export default function UsageList() {
           <p className="text-gray-500 mt-1">{displayRows.length} Einträge</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => navigate('/properties/group-usages/new')}
-            className="gap-2 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
-          >
-            <UsersRound className="h-4 w-4" />
-            Neues Gastro-Event
-          </Button>
+          {!isSaunameister && (
+            <Button
+              variant="outline"
+              onClick={() => navigate('/properties/group-usages/new')}
+              className="gap-2 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+            >
+              <UsersRound className="h-4 w-4" />
+              Neues Gastro-Event
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => navigate('/properties/usages/new')}
@@ -499,6 +522,7 @@ export default function UsageList() {
             const usageResponsibleName = usageResponsible
               ? [usageResponsible.first_name, usageResponsible.last_name].filter(Boolean).join(' ')
               : null
+            const canEditUsage = !isSaunameister || (usage as any).created_by_user_id === myProfile?.id
 
             return (
               <Card
@@ -566,23 +590,29 @@ export default function UsageList() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => navigate(`/properties/usages/${usage.id}/edit`)}
-                        title="Nutzung bearbeiten"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(usage.id)}
-                        title="Löschen"
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canEditUsage ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => navigate(`/properties/usages/${usage.id}/edit`)}
+                            title="Nutzung bearbeiten"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(usage.id)}
+                            title="Löschen"
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic px-2">nur lesen</span>
+                      )}
                     </div>
                   </div>
                 </CardContent>
