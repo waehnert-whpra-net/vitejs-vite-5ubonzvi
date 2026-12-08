@@ -209,8 +209,10 @@ export default function UsageList() {
     const allUsages = usages ?? []
     // Debug: zeige geladene Einheiten-Namen in Konsole
     if (allUsages.length > 0) {
-      const unitNames = [...new Set(allUsages.map(u => u.unit?.name ?? '(kein Einheit)'))].join(', ')
+      const unitNames = [...new Set(allUsages.map(u => u.unit?.name ?? '(keine Einheit)'))].join(' | ')
       console.log('[Saunameister] Geladene Nutzungen:', allUsages.length, '| Einheiten:', unitNames, '| saunaUnitId:', saunaUnitId)
+      // Temporäres Debug-Element – wird nach Fix entfernt
+      ;(window as any).__saunaDebug = { count: allUsages.length, unitNames, saunaUnitId }
     }
     for (const usage of allUsages) {
       // Vergleich per ID (zuverlässiger als Name-Vergleich) mit Name als Fallback
@@ -419,6 +421,20 @@ export default function UsageList() {
               <CardContent className="py-12 text-center text-gray-400">
                 <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-30" />
                 <p>Keine Nutzungen gefunden</p>
+                {isSaunameister && (usages?.length ?? 0) > 0 && (
+                  <div className="mt-4 text-left text-xs bg-yellow-50 border border-yellow-200 rounded p-3 text-yellow-900">
+                    <p className="font-semibold mb-1">🔍 Debug (Saunameister-Filter):</p>
+                    <p>Geladene Nutzungen gesamt: {usages?.length}</p>
+                    <p>Gesuchter Einheitenname: „{SAUNA_UNIT_NAME}"</p>
+                    <p>Gefundene saunaUnitId: {saunaUnitId ?? '❌ nicht gefunden'}</p>
+                    <p className="mt-1 font-semibold">Einheiten in den Nutzungen:</p>
+                    {[...new Set(usages?.map(u => u.unit?.name ?? '(keine)') ?? [])].map(name => (
+                      <p key={name} className={name === SAUNA_UNIT_NAME ? 'text-green-700 font-bold' : ''}>
+                        • „{name}"
+                      </p>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
