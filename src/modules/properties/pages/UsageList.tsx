@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  usePropertyUsages, useGroupUsages,
+  usePropertyUsages, usePropertyUnits, useGroupUsages,
   useDeletePropertyUsage, useDeleteGroupUsage,
   useLastAngebotDates,
 } from '@/modules/properties/hooks/useProperties'
@@ -89,6 +89,9 @@ export default function UsageList() {
 
   const isSaunameister = useIsSaunameister()
   const { data: myProfile } = useMyProfile()
+
+  const { data: allUnits } = usePropertyUnits()
+  const saunaUnitId = allUnits?.find(u => u.name === SAUNA_UNIT_NAME)?.id
 
   const { data: usages, isLoading } = usePropertyUsages()
   const { data: groupUsagesData = [] } = useGroupUsages()
@@ -204,8 +207,17 @@ export default function UsageList() {
   if (isSaunameister) {
     // Saunameister: nur Sauna-Nutzungen als Einzelzeilen (auch wenn Teil eines GastroEvents)
     const allUsages = usages ?? []
+    // Debug: zeige geladene Einheiten-Namen in Konsole
+    if (allUsages.length > 0) {
+      const unitNames = [...new Set(allUsages.map(u => u.unit?.name ?? '(kein Einheit)'))].join(', ')
+      console.log('[Saunameister] Geladene Nutzungen:', allUsages.length, '| Einheiten:', unitNames, '| saunaUnitId:', saunaUnitId)
+    }
     for (const usage of allUsages) {
-      if (usage.unit?.name !== SAUNA_UNIT_NAME) continue
+      // Vergleich per ID (zuverlässiger als Name-Vergleich) mit Name als Fallback
+      const isSaunaUnit = saunaUnitId
+        ? (usage as any).unit_id === saunaUnitId
+        : usage.unit?.name === SAUNA_UNIT_NAME
+      if (!isSaunaUnit) continue
       const matchesSearch = !search || (
         (usage.unit?.name?.toLowerCase().includes(search.toLowerCase())) ||
         (usage.notes?.toLowerCase().includes(search.toLowerCase()))
