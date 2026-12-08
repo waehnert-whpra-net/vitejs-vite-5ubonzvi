@@ -1,7 +1,7 @@
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
-import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, MoreHorizontal, ChevronDown, ChevronRight, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff } from 'lucide-react'
+import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { useRoleImpersonation, type ImpersonatedRole } from '@/contexts/RoleImpersonationContext'
@@ -26,10 +26,7 @@ export default function Layout() {
   const isSaunameister = useIsSaunameister()
   const { data: myProfile } = useMyProfile()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const [buchOpen, setBuchOpen] = useState(false)
   const [rolePickerOpen, setRolePickerOpen] = useState(false)
-  const moreRef = useRef<HTMLDivElement>(null)
   const rolePickerRef = useRef<HTMLDivElement>(null)
 
   // Rollenvorschau
@@ -71,14 +68,9 @@ export default function Layout() {
 
   const isActive = (path: string) => location.pathname.startsWith(path)
   const isAccountingActive = ACCOUNTING_ITEMS.some(i => isActive(i.path))
-  const isMoreActive = moreItems.some(i => isActive(i.path)) || isAccountingActive
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
-        setMoreOpen(false)
-        setBuchOpen(false)
-      }
       if (rolePickerRef.current && !rolePickerRef.current.contains(e.target as Node)) {
         setRolePickerOpen(false)
       }
@@ -112,63 +104,6 @@ export default function Layout() {
                 </button>
               ))}
 
-              {/* Mehr... Dropdown */}
-              <div className="relative" ref={moreRef}>
-                <button onClick={() => { setMoreOpen(!moreOpen); setBuchOpen(false) }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    isMoreActive || moreOpen ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-                  }`}>
-                  <MoreHorizontal className="h-4 w-4" />
-                  Mehr...
-                  <ChevronDown className={`h-3 w-3 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {moreOpen && (
-                  <div className="absolute right-0 mt-1 w-52 bg-white border rounded-md shadow-lg py-1 z-50">
-
-                    {/* Buchhaltung mit Untermenü */}
-                    <div className="relative">
-                      <button
-                        onClick={() => setBuchOpen(!buchOpen)}
-                        className={`w-full flex items-center gap-2 px-4 py-2 text-sm font-medium text-left ${
-                          isAccountingActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-                        }`}>
-                        <BookOpen className="h-4 w-4" />
-                        <span className="flex-1">Buchhaltung</span>
-                        <ChevronRight className={`h-3 w-3 transition-transform ${buchOpen ? 'rotate-90' : ''}`} />
-                      </button>
-
-                      {buchOpen && (
-                        <div className="border-t bg-gray-50">
-                          {ACCOUNTING_ITEMS.map(item => (
-                            <button key={item.path}
-                              onClick={() => { navigate(item.path); setMoreOpen(false); setBuchOpen(false) }}
-                              className={`w-full flex items-center gap-2 pl-8 pr-4 py-2 text-sm text-left ${
-                                isActive(item.path) ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600 hover:bg-gray-100'
-                              }`}>
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Trennlinie */}
-                    <div className="border-t my-1" />
-
-                    {/* Restliche Menüpunkte */}
-                    {moreItems.map(item => (
-                      <button key={item.path}
-                        onClick={() => { navigate(item.path); setMoreOpen(false) }}
-                        className={`w-full flex items-center gap-2 px-4 py-2 text-sm font-medium text-left ${
-                          isActive(item.path) ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-                        }`}>
-                        <item.icon className="h-4 w-4" />{item.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </nav>
           )}
 
@@ -200,14 +135,13 @@ export default function Layout() {
                     </button>
                   </div>
                 ) : (
-                  /* Inaktiv: kleiner Eye-Button */
+                  /* Inaktiv: nur Eye-Icon, schwarz */
                   <button
                     onClick={() => setRolePickerOpen(!rolePickerOpen)}
-                    className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                    className="p-1.5 rounded-md text-gray-700 hover:bg-gray-100 transition-colors"
                     title="Als andere Rolle anzeigen"
                   >
-                    <EyeOff className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">Rollenansicht</span>
+                    <Eye className="h-4 w-4" />
                   </button>
                 )}
 
