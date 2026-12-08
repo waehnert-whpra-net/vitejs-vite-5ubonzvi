@@ -261,7 +261,7 @@ export function usePropertyUsages(unitId?: string) {
         .select(`
           *,
           unit:property_units(id, name, short_code, location, color),
-          contact:contacts(id, first_name, last_name, company_name, is_company),
+          contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
           responsible_contact:contacts!responsible_contact_id(id, first_name, last_name),
           group_usage:group_usages(id, name, notes)
         `)
@@ -319,7 +319,7 @@ export function usePropertyUsage(id: string) {
         .select(`
           *,
           unit:property_units(id, name, short_code, location, color, area:property_areas(id, name)),
-          contact:contacts(id, first_name, last_name, company_name, is_company),
+          contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
           responsible_contact:contacts!responsible_contact_id(id, first_name, last_name)
         `)
         .eq('id', id)
@@ -454,12 +454,12 @@ export function useGroupUsages() {
         })) as unknown as GroupUsage[]
       }
 
-      // Fallback 2: komplett ohne FK-Disambiguation (original, funktioniert wenn nur 1 FK zu contacts)
+      // Fallback 2: mit contact_id-Hint, ohne responsible_contact
       const { data: d3, error: e3 } = await supabase
         .from('group_usages')
         .select(`
           *,
-          contact:contacts(id, first_name, last_name, company_name, is_company),
+          contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
           usages:property_usages(
             *,
             unit:property_units(id, name, short_code, max_persons, color)
