@@ -448,6 +448,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
 
       <div className="grid gap-6">
 
+        {/* Interner Chat – ganz oben (bewusst außerhalb des gesperrten Bereichs: eigene Rechteprüfung) */}
+        <UsageChat usageId={isEdit ? id : undefined} />
+
         {/* Lesemodus: alle Felder sperren (display: contents → Layout bleibt unverändert) */}
         <fieldset disabled={isReadOnly || isSaunaReadOnly} className="contents">
 
@@ -1059,9 +1062,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         </Card>
 
         </fieldset>
-
-        {/* Interner Chat (bewusst außerhalb des gesperrten Bereichs: eigene Rechteprüfung) */}
-        <UsageChat usageId={isEdit ? id : undefined} />
 
         {/* Speichern */}
         <div className="flex justify-end gap-3 pb-6">

@@ -473,6 +473,11 @@ export default function GroupUsageForm() {
         </div>
       )}
 
+      {/* Interner Chat – ganz oben, vor den Event-Daten */}
+      <div className="mb-6">
+        <UsageChat groupId={isEdit ? id : undefined} />
+      </div>
+
       {/* Grid: linke Spalte bestimmt Zeilenhöhe; rechte Karte bekommt per ResizeObserver
           dieselbe Pixelhöhe gesetzt und scrollt intern. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
@@ -1073,11 +1078,6 @@ export default function GroupUsageForm() {
             </CardContent>
         </Card>
       </div> {/* end grid */}
-
-      {/* Interner Chat */}
-      <div className="mt-6">
-        <UsageChat groupId={isEdit ? id : undefined} />
-      </div>
 
       {/* Footer */}
       <div className="flex items-center justify-between mt-6 pt-4 border-t">
