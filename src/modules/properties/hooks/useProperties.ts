@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 
 /** Holt den Anzeigenamen des aktuell eingeloggten Benutzers */
-async function getCurrentUserName(): Promise<string> {
+export async function getCurrentUserName(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser()
   const { data: profile } = await supabase
     .from('user_profiles').select('first_name, last_name, display_name')

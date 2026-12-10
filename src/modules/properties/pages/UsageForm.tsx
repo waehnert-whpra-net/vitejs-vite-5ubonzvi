@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import UsageChat from '@/components/UsageChat'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
@@ -1058,6 +1059,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         </Card>
 
         </fieldset>
+
+        {/* Interner Chat (bewusst außerhalb des gesperrten Bereichs: eigene Rechteprüfung) */}
+        <UsageChat usageId={isEdit ? id : undefined} />
 
         {/* Speichern */}
         <div className="flex justify-end gap-3 pb-6">

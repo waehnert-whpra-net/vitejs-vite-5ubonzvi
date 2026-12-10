@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
+import UsageChat from '@/components/UsageChat'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useGroupUsage, useSaveGroupUsage, useSavePropertyUsage, useDeletePropertyUsage,
@@ -1072,6 +1073,11 @@ export default function GroupUsageForm() {
             </CardContent>
         </Card>
       </div> {/* end grid */}
+
+      {/* Interner Chat */}
+      <div className="mt-6">
+        <UsageChat groupId={isEdit ? id : undefined} />
+      </div>
 
       {/* Footer */}
       <div className="flex items-center justify-between mt-6 pt-4 border-t">
