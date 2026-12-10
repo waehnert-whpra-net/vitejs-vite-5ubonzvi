@@ -179,3 +179,34 @@ export function useInviteUser() {
     }
   })
 }
+
+/** Mit dem Nutzer verknüpfter Kontakt (user_profiles.contact_id) – nur für Super-Admins abrufbar. */
+export function useUserContact(userId?: string) {
+  return useQuery({
+    queryKey: ['user_contact', userId],
+    enabled: !!userId,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_user_contact', { p_user_id: userId })
+      if (error) throw error
+      return (data ?? null) as { id: string; first_name: string | null; last_name: string | null } | null
+    }
+  })
+}
+
+export function useSetUserContact() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId, contactId }: { userId: string; contactId: string | null }) => {
+      const { error } = await supabase.rpc('set_user_contact', {
+        p_user_id: userId,
+        p_contact_id: contactId,
+      })
+      if (error) throw error
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['user_contact', vars.userId] })
+      queryClient.invalidateQueries({ queryKey: ['my_contact'] })
+    }
+  })
+}

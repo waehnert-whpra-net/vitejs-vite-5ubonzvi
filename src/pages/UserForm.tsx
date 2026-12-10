@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useAllUsers, useAllRoles, useUpdateUser, useInviteUser, useSendPasswordReset } from '@/hooks/useUsers'
+import { useAllUsers, useAllRoles, useUpdateUser, useInviteUser, useSendPasswordReset, useUserContact, useSetUserContact } from '@/hooks/useUsers'
+import { useEmployeeContacts } from '@/hooks/useContacts'
 import { useIsSuperAdmin } from '@/hooks/usePermissions'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ArrowLeft, Save, UserPlus, Loader2, AlertCircle, KeyRound, CheckCircle2 } from 'lucide-react'
 
 const NO_ROLE = '__none__'
+const NO_CONTACT = '__none__'
 
 export default function UserForm() {
   const { id } = useParams<{ id: string }>()
@@ -23,6 +25,10 @@ export default function UserForm() {
   const updateUser = useUpdateUser()
   const inviteUser = useInviteUser()
   const sendPasswordReset = useSendPasswordReset()
+  const { data: employees = [] } = useEmployeeContacts()
+  const { data: linkedContact, isFetched: contactFetched } = useUserContact(id)
+  const setUserContact = useSetUserContact()
+  const [contactId, setContactId] = useState<string>(NO_CONTACT)
 
   const existingUser = allUsers?.find(u => u.user_id === id) ?? null
 
@@ -58,6 +64,11 @@ export default function UserForm() {
       setFormPopulated(true)
     }
   }, [existingUser, formPopulated])
+
+  // Verknüpften Kontakt übernehmen
+  useEffect(() => {
+    if (contactFetched) setContactId(linkedContact?.id ?? NO_CONTACT)
+  }, [contactFetched, linkedContact])
 
   // Rolle direkt aus der DB laden (umgeht Cache-Problem)
   useEffect(() => {
@@ -126,6 +137,10 @@ export default function UserForm() {
           roleId: roleId === NO_ROLE ? null : roleId,
           notifyNewUsers,
         })
+        await setUserContact.mutateAsync({
+          userId: id!,
+          contactId: contactId === NO_CONTACT ? null : contactId,
+        })
         setSuccess(true)
         setTimeout(() => navigate('/users'), 1000)
       }
@@ -134,7 +149,7 @@ export default function UserForm() {
     }
   }
 
-  const isSaving = updateUser.isPending || inviteUser.isPending
+  const isSaving = updateUser.isPending || inviteUser.isPending || setUserContact.isPending
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
@@ -196,6 +211,28 @@ export default function UserForm() {
                 />
               </div>
             </div>
+
+            {!isNew && (
+              <div className="space-y-2">
+                <Label>Verknüpfter Kontakt (Mitarbeiter)</Label>
+                <Select value={contactId} onValueChange={setContactId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Kontakt wählen" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_CONTACT}>Kein Kontakt verknüpft</SelectItem>
+                    {employees.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {[c.first_name, c.last_name].filter(Boolean).join(' ')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-400">
+                  Wird z. B. beim Saunameister automatisch als Verantwortlicher einer Nutzung eingetragen.
+                </p>
+              </div>
+            )}
 
             {!isNew && (
               <div className="space-y-2">
