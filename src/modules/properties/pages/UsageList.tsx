@@ -250,10 +250,12 @@ export default function UsageList() {
       } as any)
     }
 
-    // Dann alle gefilterten Einzel-Nutzungen (ohne Gastro-Event-Zugehörigkeit)
+    // Dann alle gefilterten Einzel-Nutzungen. Ausgeblendet werden nur Nutzungen, die zu einem
+    // AKTIVEN Gastro-Event gehören (wie im Kalender). Nutzungen, deren Event gelöscht/deaktiviert
+    // ist (oder nicht geladen werden konnte), bleiben sichtbar statt zu verschwinden.
     for (const usage of filtered) {
       const gu = (usage as any).group_usage
-      if (!gu) {
+      if (!gu || !groupById.has(gu.id)) {
         displayRows.push({ kind: 'regular', usage })
       }
     }
