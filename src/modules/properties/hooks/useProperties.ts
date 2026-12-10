@@ -354,6 +354,9 @@ export function useSavePropertyUsage() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['property_usages'] })
+      // Einzelnutzungen stecken auch in den Gastro-Events → dort ebenfalls neu laden
+      queryClient.invalidateQueries({ queryKey: ['group_usage'] })
+      queryClient.invalidateQueries({ queryKey: ['group_usages'] })
       if (variables.id) {
         queryClient.invalidateQueries({ queryKey: ['property_usage', variables.id] })
       }

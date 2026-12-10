@@ -37,6 +37,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const { id } = useParams()
   const location = useLocation()
   const fromCalendar = location.state?.from === 'calendar'
+  // Rücksprungziel (z. B. Gastro-Event-Formular, aus dem die Einzelnutzung geöffnet wurde)
+  const returnTo: string | undefined = location.state?.returnTo
   const calendarDate = location.state?.calendarDate
   // Wiederherstellung nach Kontakt anlegen: gespeicherter Formularstand + neue contactId
   const restoredForm: Record<string, any> | undefined = location.state?.savedForm
@@ -381,7 +383,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         link_label: normalizeUrl(form.link_url) ? (form.link_label.trim() || null) : null,
         responsible_contact_id: isSaunameister ? (myContact?.id ?? null) : (form.responsible_contact_id || null),
       })
-      navigate('/properties/usages')
+      navigate(returnTo ?? '/properties/usages')
     } catch (err: any) {
       setError(err.message ?? 'Fehler beim Speichern')
     } finally {
@@ -399,7 +401,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   size="icon"
   onClick={() => fromCalendar
     ? navigate('/calendar', { state: { calendarDate } })
-    : navigate('/properties/usages')
+    : navigate(returnTo ?? '/properties/usages')
   }
 >
   <ArrowLeft className="h-4 w-4" />
@@ -1066,7 +1068,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                 {isSaunaReadOnly ? 'Nur lesen' : 'Keine Schreibberechtigung'}
               </span>
             )}
-            <Button variant="outline" onClick={() => navigate('/properties/usages')}>
+            <Button variant="outline" onClick={() => navigate(returnTo ?? '/properties/usages')}>
               {(isReadOnly || isSaunaReadOnly) ? 'Schließen' : 'Abbrechen'}
             </Button>
             {!isReadOnly && !isSaunaReadOnly && (

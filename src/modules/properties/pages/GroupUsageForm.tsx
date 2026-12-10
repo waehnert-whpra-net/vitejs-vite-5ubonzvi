@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   ArrowLeft, Save, CalendarDays, Building2,
-  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText, Pencil, UserCog,
+  Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText, Pencil, UserCog, Minus,
 } from 'lucide-react'
 import { useDocumentsByGroupUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
@@ -113,6 +113,8 @@ export default function GroupUsageForm() {
   // Verhindert, dass Hintergrund-Refetches (z.B. nach Window-Focus) das Formular zurücksetzen
   // und damit den "fest gebucht"-Toggle außer Kraft setzen
   const formInitialized = useRef(false)
+  // Stand nach dem Laden – dient der Erkennung ungespeicherter Änderungen
+  const loadedSnapshot = useRef<string | null>(null)
 
   useEffect(() => {
     // Nicht überschreiben wenn Formular gerade von Kontakt-Anlegen wiederhergestellt wird
@@ -143,6 +145,19 @@ export default function GroupUsageForm() {
         }
       }
       setUnitPersons(map)
+      loadedSnapshot.current = JSON.stringify({
+        form: {
+          name: existing.name ?? '',
+          contact_id: existing.contact_id ?? '',
+          responsible_contact_id: (existing as any).responsible_contact_id ?? '',
+          date_from: existing.date_from ?? '',
+          date_to: existing.date_to ?? '',
+          notes: existing.notes ?? '',
+          sharepoint_url: existing.sharepoint_url ?? '',
+          is_firmly_booked: existing.is_firmly_booked ?? false,
+        },
+        persons: [...map],
+      })
     }
   }, [existing])
 
@@ -173,6 +188,22 @@ export default function GroupUsageForm() {
         })
       }
       return next
+    })
+  }
+
+  // Bereits gespeicherte Einzelnutzung einer Einheit dieses Events (falls vorhanden)
+  const usageForUnit = (unitId: string) =>
+    (existing?.usages ?? []).find((u: any) => u.unit_id === unitId && u.is_active !== false)
+
+  // Klick auf eine bereits gewählte Einheit: Einzelnutzung öffnen (Entkoppeln geht nur über "−")
+  const openUsage = (unit: any) => {
+    const usage = usageForUnit(unit.id)
+    if (!usage || !id) return // noch nicht gespeichert → es gibt noch keine Einzelnutzung
+    const dirty = loadedSnapshot.current === null
+      || JSON.stringify({ form, persons: [...unitPersons] }) !== loadedSnapshot.current
+    if (dirty && !window.confirm('Es gibt ungespeicherte Änderungen am Gastro-Event. Sie gehen verloren, wenn Sie jetzt zur Einzelnutzung wechseln. Trotzdem wechseln?')) return
+    navigate(`/properties/usages/${usage.id}/edit`, {
+      state: { returnTo: `/properties/group-usages/${id}/edit` },
     })
   }
 
@@ -343,11 +374,17 @@ export default function GroupUsageForm() {
             children_count: persons.children,
             extra_beds_count: persons.extraBeds,
             is_active: true,          // reaktivieren falls vorher deaktiviert
+            // Nutzer und Verantwortlichen nur ergänzen, wenn in der Einzelnutzung noch leer
+            // (eigene Änderungen in der Einzelnutzung werden nicht überschrieben)
+            ...(!existingUsage.contact_id && form.contact_id ? { contact_id: form.contact_id } : {}),
+            ...(!(existingUsage as any).responsible_contact_id && (form as any).responsible_contact_id
+              ? { responsible_contact_id: (form as any).responsible_contact_id } : {}),
           } as any)
         } else {
           await saveUsage.mutateAsync({
             unit_id: unitId,
             contact_id: form.contact_id || null,
+            responsible_contact_id: (form as any).responsible_contact_id || null,
             group_usage_id: groupId,
             date_from: form.date_from,
             date_to: form.date_to,
@@ -891,10 +928,21 @@ export default function GroupUsageForm() {
                         `}
                       >
                         {/* Klickbereich: Kopfzeile */}
-                        <button
-                          onClick={() => available && toggleUnit(unit)}
-                          disabled={!available && !selected}
-                          className="w-full text-left p-3"
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          title={selected ? 'Klicken: Einzelnutzung öffnen' : undefined}
+                          onClick={() => {
+                            if (selected) openUsage(unit)
+                            else if (available) toggleUnit(unit)
+                          }}
+                          onKeyDown={e => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return
+                            e.preventDefault()
+                            if (selected) openUsage(unit)
+                            else if (available) toggleUnit(unit)
+                          }}
+                          className={`w-full text-left p-3 ${(!available && !selected) ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -920,7 +968,21 @@ export default function GroupUsageForm() {
                                 </span>
                               )}
                               {selected
-                                ? <Check className="h-4 w-4 text-indigo-500" />
+                                ? (
+                                  <>
+                                    <Check className="h-4 w-4 text-indigo-500" />
+                                    {!isReadOnly && (
+                                      <button
+                                        type="button"
+                                        title="Einheit aus dem Event entfernen"
+                                        onClick={e => { e.stopPropagation(); toggleUnit(unit) }}
+                                        className="p-1 rounded border border-red-200 text-red-500 hover:bg-red-50 hover:text-red-600"
+                                      >
+                                        <Minus className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                  </>
+                                )
                                 : !available
                                   ? <X className="h-4 w-4 text-red-400" />
                                   : null
@@ -933,7 +995,7 @@ export default function GroupUsageForm() {
                           {!available && !selected && (
                             <p className="text-xs text-red-400 mt-0.5 ml-5">Im Zeitraum belegt</p>
                           )}
-                        </button>
+                        </div>
 
                         {/* Personenanzahl — nur wenn ausgewählt */}
                         {selected && persons && (
