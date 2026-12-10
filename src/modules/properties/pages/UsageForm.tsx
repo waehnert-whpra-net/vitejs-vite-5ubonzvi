@@ -434,6 +434,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
 
       <div className="grid gap-6">
 
+        {/* Lesemodus: alle Felder sperren (display: contents → Layout bleibt unverändert) */}
+        <fieldset disabled={isReadOnly || isSaunaReadOnly} className="contents">
+
         {/* Einheit & Nutzer */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Einheit & Nutzer</CardTitle></CardHeader>
@@ -1039,6 +1042,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
             )}
           </CardContent>
         </Card>
+
+        </fieldset>
 
         {/* Speichern */}
         <div className="flex justify-end gap-3 pb-6">

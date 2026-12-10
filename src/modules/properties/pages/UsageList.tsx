@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
-import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog, User } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog, User, Eye } from 'lucide-react'
 import { useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { SAUNA_UNIT_NAME } from '@/lib/constants'
 
@@ -621,7 +621,14 @@ export default function UsageList() {
                           </Button>
                         </>
                       ) : (
-                        <span className="text-xs text-gray-400 italic px-2">nur lesen</span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => navigate(`/properties/usages/${usage.id}/edit`)}
+                          title="Nutzung ansehen (nur lesen)"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
                       )}
                     </div>
                   </div>
