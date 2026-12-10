@@ -400,6 +400,20 @@ export default function UsageList() {
 
       </div>
 
+      {/* TEMPORÄRE DIAGNOSE – wird nach Fehlersuche entfernt */}
+      {!isLoading && (
+        <div className="mb-3 text-[11px] text-gray-500 bg-gray-50 border border-dashed border-gray-300 rounded p-2">
+          Diagnose: geladen {usages?.length ?? 0} · nach Filter {filtered.length} ·
+          davon mit Gastro-Event {filtered.filter(u => (u as any).group_usage).length}
+          (Event aktiv: {filtered.filter(u => (u as any).group_usage && groupById.has((u as any).group_usage.id)).length}) ·
+          Gastro-Events geladen {groupUsagesData.length} · Zeilen {displayRows.length}
+          ({displayRows.filter(r => r.kind === 'regular').length} Einzel) ·
+          Filter: Suche „{search}", Status {filter}, Unbefristet ausblenden {String(hideUnlimited)},
+          Farben {Object.entries(colorFilter).filter(([, v]) => v).map(([k]) => k).join('/') || '–'} ·
+          Saunameister {String(isSaunameister)}
+        </div>
+      )}
+
       {/* Laden */}
       {isLoading && (
         <div className="grid gap-3">

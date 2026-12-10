@@ -4,7 +4,7 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import { usePropertyUsages, useGroupUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
-import { useIsAdmin, useIsSaunameister } from '@/hooks/usePermissions'
+import { useCanWrite, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { SAUNA_UNIT_NAME } from '@/lib/constants'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -30,8 +30,11 @@ function addOneDay(dateStr: string): string {
 
 export default function CalendarView() {
   const navigate = useNavigate()
-  const isAdmin = useIsAdmin()
+  // Alle Nutzer mit Schreibrecht (Admin, Manager, Saunameister) dürfen Termine verschieben;
+  // Klick auf einen Termin öffnet für alle Nutzer das Formular.
+  const canWrite = useCanWrite()
   const isSaunameister = useIsSaunameister()
+  const { data: myProfile } = useMyProfile()
   const { data: usages, isLoading: usagesLoading } = usePropertyUsages()
   const { data: groupUsages, isLoading: groupLoading } = useGroupUsages()
   const saveUsage = useSavePropertyUsage()
@@ -77,6 +80,8 @@ export default function CalendarView() {
         backgroundColor: color,
         borderColor: color,
         textColor,
+        // Saunameister darf nur eigene Nutzungen verschieben
+        editable: canWrite && (!isSaunameister || (u as any).created_by_user_id === myProfile?.id),
         extendedProps: {
           isGroup: false,
           unitName,
@@ -139,7 +144,7 @@ export default function CalendarView() {
 
   // ── Drag & Drop (nur für Einzel-Nutzungen) ──────────────────────────────────
   const handleEventDrop = async (info: any) => {
-    if (!isAdmin || info.event.extendedProps.isGroup) return
+    if (!canWrite || info.event.extendedProps.isGroup) return
 
     const { event } = info
     const newStart = event.startStr
@@ -157,7 +162,7 @@ export default function CalendarView() {
   }
 
   const handleEventResize = async (info: any) => {
-    if (!isAdmin || info.event.extendedProps.isGroup) return
+    if (!canWrite || info.event.extendedProps.isGroup) return
 
     const { event } = info
     const newStart = event.startStr
@@ -176,7 +181,6 @@ export default function CalendarView() {
 
   // ── Klick: Gastroevent → Gruppenformular, Einzel → Nutzungsformular ─────────
   const handleEventClick = (info: any) => {
-    if (!isAdmin) return
     const { isGroup, groupId, usageId } = info.event.extendedProps
     const currentDate = calendarRef.current?.getApi().getDate().toISOString()
 
@@ -238,7 +242,7 @@ export default function CalendarView() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Kalender</h1>
           <p className="text-gray-500 mt-1">
-            {events.length} Termine · {isAdmin ? 'Bearbeitbar per Drag & Drop' : 'Nur Ansicht'}
+            {events.length} Termine · {canWrite ? 'Bearbeitbar per Drag & Drop' : 'Nur Ansicht'}
           </p>
         </div>
 
@@ -269,12 +273,12 @@ export default function CalendarView() {
         </div>
       </div>
 
-      {/* Admin Hinweis */}
-      {isAdmin && (
-        <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-md text-sm text-orange-700">
-          🔒 Admin-Modus: Einzeltermine können per Drag & Drop verschoben werden. Klick öffnet die Bearbeitung.
-        </div>
-      )}
+      {/* Hinweis */}
+      <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-md text-sm text-orange-700">
+        {canWrite
+          ? 'Einzeltermine können per Drag & Drop verschoben werden. Klick öffnet die Bearbeitung.'
+          : 'Klick auf einen Termin öffnet die Details.'}
+      </div>
 
       {/* Kalender */}
       <Card>
@@ -298,8 +302,8 @@ export default function CalendarView() {
             }}
             events={events}
             eventContent={renderEventContent}
-            editable={isAdmin}
-            droppable={isAdmin}
+            editable={canWrite}
+            droppable={canWrite}
             eventDrop={handleEventDrop}
             eventResize={handleEventResize}
             eventClick={handleEventClick}
