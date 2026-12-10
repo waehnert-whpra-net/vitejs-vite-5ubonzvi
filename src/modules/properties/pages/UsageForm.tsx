@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
-import { useIsAdmin, useCanWrite, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
+import { useIsAdmin, useCanWrite, useIsSaunameister, useMyProfile, useMyContact } from '@/hooks/usePermissions'
 import { SAUNA_UNIT_NAME } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,6 +51,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const canWrite = useCanWrite()
   const isSaunameister = useIsSaunameister()
   const { data: myProfile } = useMyProfile()
+  const { data: myContact } = useMyContact()
   const isReadOnly = !canWrite
 
   const units = unitsResult ?? []
@@ -147,6 +148,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     const saunaUnit = units.find(u => u.name === SAUNA_UNIT_NAME)
     if (saunaUnit) setForm(prev => ({ ...prev, unit_id: saunaUnit.id }))
   }, [isSaunameister, isEdit, units])
+
+  // Saunameister: Verantwortlicher ist immer er selbst (neue Nutzung)
+  useEffect(() => {
+    if (!isSaunameister || isEdit || !myContact) return
+    setForm(prev => prev.responsible_contact_id === myContact.id ? prev : { ...prev, responsible_contact_id: myContact.id })
+  }, [isSaunameister, isEdit, myContact])
 
   // Saunameister: Kann nur eigene Nutzungen bearbeiten
   const isSaunaOwnUsage = !isEdit || (existing as any)?.created_by_user_id === myProfile?.id
@@ -341,6 +348,10 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       setEditingLink(true)
       return
     }
+    if (isSaunameister && !myContact) {
+      setError('Für Ihre E-Mail-Adresse wurde kein Kontakt gefunden. Als Saunameister müssen Sie als Verantwortlicher eingetragen werden – bitte wenden Sie sich an einen Administrator.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -368,7 +379,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         calendar_comment: form.calendar_comment || null,
         link_url: normalizeUrl(form.link_url),
         link_label: normalizeUrl(form.link_url) ? (form.link_label.trim() || null) : null,
-        responsible_contact_id: form.responsible_contact_id || null,
+        responsible_contact_id: isSaunameister ? (myContact?.id ?? null) : (form.responsible_contact_id || null),
       })
       navigate('/properties/usages')
     } catch (err: any) {
@@ -612,11 +623,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                   <span className="flex-1 text-sm font-medium text-gray-800 bg-indigo-50 border border-indigo-100 rounded-md px-3 py-2">
                     {(() => {
                       const emp = employees.find(e => e.id === form.responsible_contact_id)
+                        ?? (myContact?.id === form.responsible_contact_id ? myContact : null)
                         ?? (existing as any)?.responsible_contact
                       return emp ? [emp.first_name, emp.last_name].filter(Boolean).join(' ') : '–'
                     })()}
                   </span>
-                  {!isReadOnly && (
+                  {!isReadOnly && !isSaunameister && (
                     <button
                       type="button"
                       title="Verantwortlichen ändern"
@@ -627,7 +639,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                     </button>
                   )}
                 </div>
-              ) : !isReadOnly ? (
+              ) : !isReadOnly && !isSaunameister ? (
                 <select
                   className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   value=""

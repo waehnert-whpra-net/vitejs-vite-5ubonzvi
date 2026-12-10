@@ -47,7 +47,11 @@ export function useIsAdmin() {
 export function useCanWrite() {
   const { impersonatedRole } = useRoleImpersonation()
   const { data: permissions } = usePermissions()
+  const { data: roleName } = useMyRoleName()
   if (impersonatedRole) return ROLE_PERMISSIONS[impersonatedRole].canWrite
+  // Echter Saunameister hat keine 'contacts'-Rechte, darf aber eigene Sauna-Nutzungen anlegen
+  // (die Datenbank-Policies begrenzen das auf die Sauna-Einheit und eigene Datensätze).
+  if (roleName === 'Saunameister') return true
   return !!(permissions?.contacts?.can_write || permissions?.contacts?.can_delete)
 }
 
@@ -131,6 +135,20 @@ export function useMyProfile() {
         firstName: profile?.first_name ?? null,
         lastName: profile?.last_name ?? null,
       }
+    }
+  })
+}
+
+
+/** Eigener Kontakt des eingeloggten Nutzers (Zuordnung über die E-Mail-Adresse).
+ *  Wird beim Saunameister als fester Verantwortlicher verwendet. */
+export function useMyContact() {
+  return useQuery({
+    queryKey: ['my_contact'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_my_contact')
+      if (error) throw error
+      return (data ?? null) as { id: string; first_name: string | null; last_name: string | null } | null
     }
   })
 }

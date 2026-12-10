@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useContact, useContactTypes, useSalutations, useContactSearch, useDeleteContact } from '@/hooks/useContacts'
-import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
+import { useIsAdmin, useIsSuperAdmin, useCanWrite, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { usePropertyUsagesByContact, useGroupUsagesByContact } from '@/modules/properties/hooks/useProperties'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
@@ -106,7 +106,6 @@ export default function ContactForm() {
   const isAdmin = useIsAdmin()
   const { data: isSuperAdmin } = useIsSuperAdmin()
   const canWrite = useCanWrite()
-  const isReadOnly = !canWrite && !isSuperAdmin
 
   // returnTo: Wenn aus UsageForm/GroupUsageForm aufgerufen → nach Speichern zurück
   const returnTo: string | undefined = location.state?.returnTo
@@ -115,6 +114,12 @@ export default function ContactForm() {
   const defaultContactType: string = location.state?.defaultContactType ?? 'Sonstige'
 
   const { data: existingContact } = useContact(id ?? '')
+
+  const isSaunameister = useIsSaunameister()
+  const { data: myProfile } = useMyProfile()
+  // Saunameister darf neue Kontakte anlegen und nur eigene (selbst angelegte) Kontakte ändern
+  const saunaForeignContact = isSaunameister && isEdit && (existingContact as any)?.created_by !== myProfile?.id
+  const isReadOnly = (!canWrite && !isSuperAdmin) || saunaForeignContact
   const { data: contactTypes } = useContactTypes()
   const { data: salutations } = useSalutations()
   const deleteContact = useDeleteContact()
@@ -309,7 +314,8 @@ export default function ContactForm() {
 
       const contactData = {
         is_company: form.is_company,
-        visibility: form.visibility,
+        // Saunameister legt Kontakte immer als "für alle sichtbar" an
+        visibility: isSaunameister ? 'public' : form.visibility,
         salutation_id: toUuidOrNull(form.salutation_id),
         title: form.title || null,
         first_name: form.first_name || null,
