@@ -62,6 +62,63 @@ function fmtDate(iso: string | null | undefined) {
   return new Date(iso).toLocaleDateString('de-DE')
 }
 
+/** Eingabefeld "Lfd. Nr.": zeigt die aktuelle Position an; eine gültige Eingabe verschiebt die
+ *  Position sofort, alle anderen rücken nach. Der Fokus bleibt dabei im Feld erhalten. */
+function LfdNrInput({ pos, total, disabled, onMove }: {
+  pos: number
+  total: number
+  disabled?: boolean
+  onMove: (newPos: number) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [text, setText] = useState(String(pos))
+  const focused = useRef(false)
+  const moving = useRef(false)
+
+  // Anzeige an die tatsächliche Position angleichen (z. B. nach Löschen/Verschieben anderer Zeilen)
+  useEffect(() => {
+    setText(String(pos))
+    if (moving.current) {
+      // Zeile wurde im DOM verschoben → Fokus zurückholen
+      moving.current = false
+      inputRef.current?.focus()
+      const len = String(pos).length
+      inputRef.current?.setSelectionRange(len, len)
+    }
+  }, [pos, total])
+
+  return (
+    <Input
+      ref={inputRef}
+      value={text}
+      disabled={disabled}
+      inputMode="numeric"
+      title="Laufende Nummer – Änderung verschiebt die Position"
+      className="text-right text-sm w-16"
+      onFocus={e => { focused.current = true; e.target.select() }}
+      onBlur={() => {
+        if (moving.current) return
+        focused.current = false
+        setText(String(pos))
+      }}
+      onChange={e => {
+        const raw = e.target.value.replace(/\D/g, '')
+        setText(raw)
+        const n = parseInt(raw, 10)
+        if (!raw || isNaN(n) || n < 1) return
+        const target = Math.min(n, total)
+        if (target !== pos) {
+          moving.current = focused.current
+          onMove(target)
+        } else {
+          setText(String(target))
+        }
+      }}
+      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }}
+    />
+  )
+}
+
 export default function DocumentForm() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -261,6 +318,20 @@ export default function DocumentForm() {
   // ─── Positionen ─────────────────────────────────────────────────────────────
   const setItem = (key: string, field: keyof ItemDraft, value: string) => {
     setItems(prev => prev.map(it => it.key === key ? { ...it, [field]: value } : it))
+  }
+
+  // Lfd. Nr. geändert → Position sofort an die gewünschte Stelle verschieben, übrige rücken nach
+  const moveItem = (key: string, newPos: number) => {
+    setItems(prev => {
+      const from = prev.findIndex(it => it.key === key)
+      if (from === -1) return prev
+      const to = Math.min(Math.max(newPos, 1), prev.length) - 1
+      if (to === from) return prev
+      const next = [...prev]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
   }
 
   const removeItem = (key: string) => {
@@ -699,7 +770,6 @@ export default function DocumentForm() {
 
                     {/* Zeile 1: Nr. + Bezeichnung (auto-resize Textarea) */}
                     <div className="flex gap-2 items-start">
-                      <span className="text-sm text-gray-400 pt-2 text-center w-8 shrink-0">{idx + 1}</span>
                       <div className="flex-1 space-y-1">
                         <textarea
                           value={item.description}
@@ -730,7 +800,7 @@ export default function DocumentForm() {
                         )}
                         {/* Artikel-Picker Dropdown */}
                         {showArticlePicker === item.key && (
-                          <div className="absolute left-10 z-20 mt-1 w-80 bg-white border rounded-md shadow-lg">
+                          <div className="absolute left-2 z-20 mt-1 w-80 bg-white border rounded-md shadow-lg">
                             <div className="p-2 border-b">
                               <Input
                                 autoFocus
@@ -768,9 +838,18 @@ export default function DocumentForm() {
                       </div>
                     </div>
 
-                    {/* Zeile 2: Menge · EP · MwSt · Aktionen (eingerückt wie Bezeichnung) */}
-                    <div className="flex gap-2 items-end pl-10">
+                    {/* Zeile 2: Lfd. Nr. · Menge · EP · MwSt · Aktionen */}
+                    <div className="flex gap-2 items-end">
                       <div className="flex gap-2 items-end flex-1">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs text-gray-400 leading-none">Lfd. Nr.</span>
+                          <LfdNrInput
+                            pos={idx + 1}
+                            total={items.length}
+                            disabled={isFinalized}
+                            onMove={n => moveItem(item.key, n)}
+                          />
+                        </div>
                         <div className="flex flex-col gap-0.5">
                           <span className="text-xs text-gray-400 leading-none">Menge</span>
                           <Input
