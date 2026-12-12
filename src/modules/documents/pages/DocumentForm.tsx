@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useDocument, useDocumentTypes, useArticles,
@@ -60,6 +60,47 @@ function fmtEur(n: number) {
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return '–'
   return new Date(iso).toLocaleDateString('de-DE')
+}
+
+/** Mehrzeiliges Bezeichnungsfeld: waechst automatisch mit dem Inhalt (auch beim Laden, Artikelwahl, Fensterbreite). */
+function AutoGrowTextarea({ value, disabled, onChange }: {
+  value: string
+  disabled?: boolean
+  onChange: (v: string) => void
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  const resize = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [])
+
+  useLayoutEffect(() => { resize() }, [value, resize])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let lastW = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== lastW) { lastW = el.clientWidth; resize() }
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [resize])
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      disabled={disabled}
+      rows={1}
+      placeholder="Bezeichnung"
+      className="text-sm w-full border border-input rounded-md px-3 py-2 resize-none overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-background disabled:opacity-60 disabled:cursor-not-allowed"
+      onChange={e => onChange(e.target.value)}
+    />
+  )
 }
 
 /** Eingabefeld "Lfd. Nr.": zeigt die aktuelle Position an; eine gültige Eingabe verschiebt die
@@ -771,23 +812,10 @@ export default function DocumentForm() {
                     {/* Zeile 1: Nr. + Bezeichnung (auto-resize Textarea) */}
                     <div className="flex gap-2 items-start">
                       <div className="flex-1 space-y-1">
-                        <textarea
+                        <AutoGrowTextarea
                           value={item.description}
                           disabled={isFinalized}
-                          rows={1}
-                          placeholder="Bezeichnung"
-                          className="text-sm w-full border border-input rounded-md px-3 py-2 resize-none overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-background disabled:opacity-60 disabled:cursor-not-allowed"
-                          onChange={e => {
-                            setItem(item.key, 'description', e.target.value)
-                            const el = e.target
-                            el.style.height = 'auto'
-                            el.style.height = el.scrollHeight + 'px'
-                          }}
-                          onFocus={e => {
-                            const el = e.target
-                            el.style.height = 'auto'
-                            el.style.height = el.scrollHeight + 'px'
-                          }}
+                          onChange={v => setItem(item.key, 'description', v)}
                         />
                         {!isFinalized && (
                           <button
