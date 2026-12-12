@@ -15,7 +15,7 @@ import {
 } from '@/modules/documents/hooks/useKlauseln'
 import { useContacts } from '@/hooks/useContacts'
 import { useIsSuperAdmin } from '@/hooks/usePermissions'
-import { usePropertyUsage, usePropertyUsages, useGroupUsage } from '@/modules/properties/hooks/useProperties'
+import { usePropertyUsage, usePropertyUsages, useGroupUsage, useGroupUsages } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 // PDF wird jetzt via generate-invoice-docx Edge Function erstellt (Word-Template → PDF)
@@ -340,9 +340,49 @@ export default function DocumentForm() {
     return contactName ? `${unit} – ${contactName}` : unit
   }
 
+  const { data: allGroupUsages = [] } = useGroupUsages()
+
+  function personName(c: any): string {
+    if (!c) return ''
+    return c.is_company ? (c.company_name ?? '') : [c.first_name, c.last_name].filter(Boolean).join(' ')
+  }
+
+  type UsageOption = { kind: 'usage' | 'group'; id: string; label: string; from: string | null; to: string | null }
+  const usageOptions: UsageOption[] = [
+    ...allGroupUsages.map((g: any): UsageOption => {
+      const cn = personName(g.contact)
+      const name = g.name ?? 'Event'
+      return { kind: 'group', id: g.id, label: cn ? `${name} – ${cn}` : name, from: g.date_from, to: g.date_to }
+    }),
+    ...allUsages.map((u: any): UsageOption => ({
+      kind: 'usage', id: u.id, label: usageLabel(u), from: u.date_from, to: u.date_to,
+    })),
+  ]
   const filteredUsages = usageSearch.trim()
-    ? allUsages.filter(u => usageLabel(u).toLowerCase().includes(usageSearch.toLowerCase()))
-    : allUsages
+    ? usageOptions.filter(o => o.label.toLowerCase().includes(usageSearch.toLowerCase()))
+    : usageOptions
+
+  /** Verknüpfung setzen/entfernen; bei abgeschlossenen Belegen sofort speichern (nur das Verknüpfungsfeld). */
+  const applyUsageLink = async (kind: 'usage' | 'group' | null, linkId: string) => {
+    const newUsageId = kind === 'usage' ? linkId : ''
+    const newGroupId = kind === 'group' ? linkId : ''
+    setUsageId(newUsageId)
+    setGroupUsageId(newGroupId)
+    setUsageSearch('')
+    setUsageDropdownOpen(false)
+    if (isFinalized && isEdit && id) {
+      try {
+        setError(null)
+        await updateDoc.mutateAsync({
+          id,
+          usage_id: newUsageId || null,
+          group_usage_id: newGroupId || null,
+        } as any)
+      } catch (err: any) {
+        setError(err.message ?? 'Verknüpfung konnte nicht gespeichert werden')
+      }
+    }
+  }
 
   // ─── Kontakt-Suche ──────────────────────────────────────────────────────────
   const filteredContacts = contacts.filter(c => {
@@ -484,6 +524,7 @@ export default function DocumentForm() {
           id: id!,
           contact_id: contactId || null,
           usage_id: usageId || null,
+          group_usage_id: groupUsageId || null,
           subject_line2: subjectLine2 || null,
           service_from: serviceFrom || null,
           service_to: serviceTo || null,
@@ -1119,6 +1160,11 @@ export default function DocumentForm() {
                   <div className="text-gray-500 text-xs">
                     {fmtDate((linkedGroupUsage as any).date_from)} – {fmtDate((linkedGroupUsage as any).date_to)}
                   </div>
+                  {!isFinalized && (
+                    <button className="text-xs text-purple-600 hover:underline" onClick={() => applyUsageLink(null, '')}>
+                      Verknüpfung entfernen
+                    </button>
+                  )}
                 </div>
               ) : usageId && linkedUsage ? (
                 <div className="p-3 bg-gray-50 rounded-md text-sm space-y-1">
@@ -1138,17 +1184,17 @@ export default function DocumentForm() {
                     <div className="text-xs text-amber-600">⚠ Kein Verzeichnis – PDF-Erstellung gesperrt</div>
                   )}
                   {!isFinalized && (
-                    <button className="text-xs text-blue-600 hover:underline" onClick={() => { setUsageId(''); setUsageSearch('') }}>
+                    <button className="text-xs text-blue-600 hover:underline" onClick={() => applyUsageLink(null, '')}>
                       Verknüpfung entfernen
                     </button>
                   )}
                 </div>
-              ) : !isFinalized ? (
+              ) : (
                 <div className="relative">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
                     <Input
-                      placeholder="Einheit oder Mieter suchen…"
+                      placeholder="Einzelnutzung oder Gastro Event suchen…"
                       value={usageSearch}
                       onChange={e => { setUsageSearch(e.target.value); setUsageDropdownOpen(true) }}
                       onFocus={() => setUsageDropdownOpen(true)}
@@ -1158,19 +1204,22 @@ export default function DocumentForm() {
                   </div>
                   {usageDropdownOpen && filteredUsages.length > 0 && (
                     <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-56 overflow-y-auto">
-                      {filteredUsages.map(u => (
+                      {filteredUsages.map(o => (
                         <button
-                          key={u.id}
+                          key={`${o.kind}-${o.id}`}
                           className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0"
-                          onMouseDown={() => {
-                            setUsageId(u.id)
-                            setUsageSearch('')
-                            setUsageDropdownOpen(false)
-                          }}
+                          onMouseDown={() => applyUsageLink(o.kind, o.id)}
                         >
-                          <div className="font-medium text-gray-800">{usageLabel(u)}</div>
+                          <div className="flex items-center gap-2">
+                            {o.kind === 'group' && (
+                              <span className="text-[10px] font-medium uppercase tracking-wide bg-purple-100 text-purple-700 rounded px-1.5 py-0.5 shrink-0">
+                                Gastro Event
+                              </span>
+                            )}
+                            <span className="font-medium text-gray-800">{o.label}</span>
+                          </div>
                           <div className="text-xs text-gray-400">
-                            {fmtDate(u.date_from)} – {fmtDate(u.date_to)}
+                            {fmtDate(o.from)} – {fmtDate(o.to)}
                           </div>
                         </button>
                       ))}
@@ -1182,8 +1231,6 @@ export default function DocumentForm() {
                     </div>
                   )}
                 </div>
-              ) : (
-                <div className="text-sm text-gray-400">Keine Verknüpfung</div>
               )}
             </CardContent>
           </Card>

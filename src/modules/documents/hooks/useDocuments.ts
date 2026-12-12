@@ -362,6 +362,7 @@ export function useDuplicateDocument() {
           date: today,
           contact_id: (src as any).contact_id,
           usage_id: (src as any).usage_id,
+          group_usage_id: (src as any).group_usage_id ?? null,
           subject_line2: (src as any).subject_line2,
           service_from: (src as any).service_from,
           service_to: (src as any).service_to,
