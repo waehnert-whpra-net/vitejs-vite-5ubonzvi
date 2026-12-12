@@ -807,7 +807,7 @@ export default function DocumentForm() {
             <CardContent className="space-y-2 p-3">
               {items.map((item, idx) => (
                 <div key={item.key} className="relative">
-                  <div className={`rounded-md px-2 py-2 space-y-1.5 border border-gray-700 ${isFinalized ? 'bg-gray-50' : 'bg-white hover:border-black'}`}>
+                  <div className={`rounded-md px-2 py-2 space-y-1.5 border border-gray-600 ${isFinalized ? 'bg-gray-50' : 'bg-white hover:border-gray-900'}`}>
 
                     {/* Zeile 1: Nr. + Bezeichnung (auto-resize Textarea) */}
                     <div className="flex gap-2 items-start">
