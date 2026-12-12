@@ -39,10 +39,10 @@ export default function KlauselnList() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y">
-              {klauseln.map((k, idx) => (
+              {klauseln.map(k => (
                 <div key={k.id} className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50">
-                  <div className="w-8 shrink-0 text-right text-sm font-medium text-gray-500 tabular-nums pt-0.5" title="Lfd. Nr.">
-                    {idx + 1}.
+                  <div className="w-8 shrink-0 text-right text-sm font-medium text-gray-500 tabular-nums pt-0.5" title="Reihenfolge">
+                    {k.sort_order}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-gray-900">{k.bezeichnung}</div>
