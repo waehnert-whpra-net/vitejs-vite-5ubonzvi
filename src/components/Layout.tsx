@@ -1,7 +1,7 @@
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
-import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff } from 'lucide-react'
+import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff, ListChecks } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { useRoleImpersonation, type ImpersonatedRole } from '@/contexts/RoleImpersonationContext'
@@ -37,9 +37,9 @@ export default function Layout() {
 
   // Welche Rollen darf der aktuelle Nutzer simulieren?
   const impersonatableRoles: ImpersonatedRole[] = realIsSuperAdmin
-    ? ['Admin', 'Manager', 'Lesezugriff', 'Saunameister']
+    ? ['Admin', 'Manager', 'Mitarbeiter', 'Lesezugriff', 'Saunameister']
     : realIsAdmin
-      ? ['Manager', 'Lesezugriff', 'Saunameister']
+      ? ['Manager', 'Mitarbeiter', 'Lesezugriff', 'Saunameister']
       : []
   const canImpersonate = impersonatableRoles.length > 0
 
@@ -54,6 +54,7 @@ export default function Layout() {
         { path: '/properties/units',    label: 'Einheiten',  icon: Home },
         { path: '/properties/usages',   label: 'Nutzungen',  icon: Users },
         { path: '/calendar',            label: 'Kalender',   icon: CalendarDays },
+        { path: '/todo',                label: 'ToDo',       icon: ListChecks },
       ]
 
   const moreItems = isSaunameister

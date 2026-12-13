@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from 'react'
  * Mögliche Rollen, die zur Vorschau eingenommen werden können.
  * null = eigene echte Rolle (kein Override).
  */
-export type ImpersonatedRole = 'Admin' | 'Manager' | 'Lesezugriff' | 'Saunameister' | null
+export type ImpersonatedRole = 'Admin' | 'Manager' | 'Lesezugriff' | 'Saunameister' | 'Mitarbeiter' | null
 
 /** Simulierte Permissions je nach Vorschau-Rolle */
 export const ROLE_PERMISSIONS: Record<
@@ -15,6 +15,7 @@ export const ROLE_PERMISSIONS: Record<
   Manager:       { isSuperAdmin: false, isAdmin: false, canWrite: true  },
   Lesezugriff:   { isSuperAdmin: false, isAdmin: false, canWrite: false },
   Saunameister:  { isSuperAdmin: false, isAdmin: false, canWrite: true  },
+  Mitarbeiter:   { isSuperAdmin: false, isAdmin: false, canWrite: false },
 }
 
 interface RoleImpersonationContextType {

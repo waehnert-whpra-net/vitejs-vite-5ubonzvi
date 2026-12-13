@@ -36,6 +36,8 @@ import ArticleList from '@/modules/documents/pages/ArticleList'
 import ArticleForm from '@/modules/documents/pages/ArticleForm'
 import KlauselnList from '@/modules/documents/pages/KlauselnList'
 import KlauselnForm from '@/modules/documents/pages/KlauselnForm'
+import TodoPage from '@/modules/todo/pages/TodoPage'
+import TodoCalendar from '@/modules/todo/pages/TodoCalendar'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -118,6 +120,8 @@ function AppRoutes() {
           <Route path="properties/group-usages/new" element={<GroupUsageForm />} />
           <Route path="properties/group-usages/:id/edit" element={<GroupUsageForm />} />
           <Route path="calendar" element={<CalendarView />} />
+          <Route path="todo" element={<TodoPage />} />
+          <Route path="todo/calendar" element={<TodoCalendar />} />
           <Route path="users" element={<UserList />} />
           <Route path="users/new" element={<UserForm />} />
           <Route path="users/:id/edit" element={<UserForm />} />

@@ -52,6 +52,8 @@ export function useCanWrite() {
   // Echter Saunameister hat keine 'contacts'-Rechte, darf aber eigene Sauna-Nutzungen anlegen
   // (die Datenbank-Policies begrenzen das auf die Sauna-Einheit und eigene Datensätze).
   if (roleName === 'Saunameister') return true
+  // Mitarbeiter: Einheiten, Nutzungen, Kalender nur lesen (ToDo-Rechte laufen separat im ToDo-Modul)
+  if (roleName === 'Mitarbeiter') return false
   return !!(permissions?.contacts?.can_write || permissions?.contacts?.can_delete)
 }
 
