@@ -829,7 +829,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         </Card>
 
         {/* Übergabe + Rückgabe */}
-        <HandoverReturnCards values={form} onChange={(f, v) => set(f, v)} />
+        <HandoverReturnCards singleRow values={form} onChange={(f, v) => set(f, v)} />
 
         {/* Kalender */}
 <Card>

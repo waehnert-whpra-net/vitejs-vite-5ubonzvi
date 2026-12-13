@@ -18,10 +18,12 @@ export type HandoverReturnValues = {
 type Props = {
   values: HandoverReturnValues
   onChange: (field: keyof HandoverReturnValues, value: string) => void
+  /** Datum, Uhrzeit und "Durch wen" in einer Zeile (sonst: Durch wen unter Datum/Uhrzeit) */
+  singleRow?: boolean
 }
 
 /** Kästen "Übergabe" und "Rückgabe" (identisch für Einzelnutzung und Gastro-Event). "Durch wen": nur Mitarbeiter. */
-export default function HandoverReturnCards({ values, onChange }: Props) {
+export default function HandoverReturnCards({ values, onChange, singleRow = false }: Props) {
   const { data: employees = [] } = useEmployeeContacts()
 
   const section = (
@@ -38,7 +40,8 @@ export default function HandoverReturnCards({ values, onChange }: Props) {
       <Card>
         <CardHeader><CardTitle className="text-lg">{title}</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={singleRow ? 'grid grid-cols-[10rem_7rem_minmax(0,1fr)] gap-3' : 'space-y-4'}>
+            <div className={singleRow ? 'contents' : 'grid grid-cols-2 gap-3'}>
             <div>
               <Label>{am}</Label>
               <Input className="mt-1" type="date"
@@ -51,12 +54,12 @@ export default function HandoverReturnCards({ values, onChange }: Props) {
                 value={values[`${prefix}_time` as keyof HandoverReturnValues] ?? ''}
                 onChange={e => onChange(`${prefix}_time` as keyof HandoverReturnValues, e.target.value)} />
             </div>
-          </div>
+            </div>
           <div>
             <Label className="flex items-center gap-1.5">
               <UserCog className="h-3.5 w-3.5 text-gray-400" />
               Durch wen
-              <span className="text-xs font-normal text-gray-400 ml-1">(Mitarbeiter)</span>
+              {!singleRow && <span className="text-xs font-normal text-gray-400 ml-1">(Mitarbeiter)</span>}
             </Label>
             <select
               className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
@@ -71,6 +74,7 @@ export default function HandoverReturnCards({ values, onChange }: Props) {
                 </option>
               ))}
             </select>
+          </div>
           </div>
           <div>
             <Label>{notesLabel}</Label>
