@@ -51,7 +51,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
                 className={`font-semibold ${task.is_done ? 'text-gray-500 line-through' : 'text-gray-900'}`}
                 title={task.description}
               >
-                Aufgabe: {shortText(task.description, 20)}
+                {shortText(task.description, 20)}
               </span>
               <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${task.is_done ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                 {task.is_done ? 'Erledigt' : 'Offen'}
