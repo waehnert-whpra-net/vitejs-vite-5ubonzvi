@@ -84,7 +84,7 @@ export default function TimeEntryForm({ tasks, entry, presetTaskId, isAdmin, myC
     <div className="rounded-lg border border-blue-300 bg-white p-3 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-blue-700">{entry ? 'Zeit bearbeiten' : 'Zeit erfassen'}</span>
-        {entry && (
+        {(
           <button type="button" onClick={onDone} className="p-1 rounded hover:bg-gray-100 text-gray-500" title="Abbrechen">
             <X className="h-4 w-4" />
           </button>
@@ -171,7 +171,7 @@ export default function TimeEntryForm({ tasks, entry, presetTaskId, isAdmin, myC
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       <div className="flex justify-end gap-2">
-        {entry && <Button type="button" variant="ghost" size="sm" onClick={onDone}>Abbrechen</Button>}
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>Abbrechen</Button>
         <Button type="button" size="sm" className="gap-1.5" onClick={handleSave} disabled={save.isPending}>
           {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {entry ? 'Änderung speichern' : 'Zeit speichern'}

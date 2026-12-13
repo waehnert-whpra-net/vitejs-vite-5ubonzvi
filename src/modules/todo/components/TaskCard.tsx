@@ -95,7 +95,7 @@ export default function TaskCard({
         files: isNew ? pending : undefined,
       })
       setPending([])
-      if (isNew) onClose?.()
+      onClose?.()
     } catch (e: any) {
       setError(e?.message ?? 'Speichern fehlgeschlagen')
     }
@@ -209,8 +209,8 @@ export default function TaskCard({
           </Button>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {isNew && (
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Abbrechen</Button>
+          {onClose && (
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>{isNew || dirty ? 'Abbrechen' : 'Schließen'}</Button>
           )}
           {canEdit && dirty && (
             <Button type="button" size="sm" className="gap-1.5" onClick={handleSave} disabled={save.isPending}>
