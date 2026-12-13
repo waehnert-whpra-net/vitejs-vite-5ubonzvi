@@ -71,6 +71,12 @@ export const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Erste Zeile, höchstens n Zeichen; bei Kürzung mit „…“ */
+export const shortText = (s: string, n = 20) => {
+  const line = (s ?? '').split('\n')[0].trim()
+  return line.length > n ? `${line.slice(0, n)}…` : line
+}
+
 export const firstLine = (s: string, max = 60) => {
   const line = (s ?? '').split('\n')[0].trim()
   return line.length > max ? `${line.slice(0, max - 1)}…` : line

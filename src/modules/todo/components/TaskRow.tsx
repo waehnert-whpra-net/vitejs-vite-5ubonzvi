@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperc
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
-  openTodoAttachment, entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
+  openTodoAttachment, shortText, entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
   type TodoTask, type TodoTimeEntry,
 } from '../hooks'
 
@@ -44,32 +44,35 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
               : <ListChecks className="h-6 w-6 text-indigo-600" />}
           </div>
 
-          <div className="flex-1 min-w-0 space-y-2">
-            {/* Aufgabentext + Status */}
-            <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
-              <p className={`font-semibold whitespace-pre-line break-words ${task.is_done ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
-                {task.description}
-              </p>
+          <div className="flex-1 min-w-0 space-y-1.5">
+            {/* Zeile 1: Aufgabe (max. 20 Zeichen), Status, Ersteller, Bearbeiter */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span
+                className={`font-semibold ${task.is_done ? 'text-gray-500 line-through' : 'text-gray-900'}`}
+                title={task.description}
+              >
+                Aufgabe: {shortText(task.description, 20)}
+              </span>
               <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${task.is_done ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                 {task.is_done ? 'Erledigt' : 'Offen'}
               </span>
-            </div>
-
-            {/* Badges: Ersteller, Bearbeiter, Anhänge, Budget */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-2 py-0.5" title={`erstellt am ${fmtDateTimeDE(task.created_at)}`}>
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-xs" title={`erstellt am ${fmtDateTimeDE(task.created_at)}`}>
                 <UserCircle className="h-3 w-3" /> Ersteller: {task.created_by_name ?? '–'}
               </span>
               {task.assignees.length === 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 text-gray-400 px-2 py-0.5 border border-dashed">
+                <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 text-gray-400 px-2 py-0.5 text-xs border border-dashed">
                   <Users className="h-3 w-3" /> kein Bearbeiter
                 </span>
               )}
               {task.assignees.map(a => (
-                <span key={a.contact_id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-800 px-2 py-0.5 border border-indigo-100">
+                <span key={a.contact_id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-800 px-2 py-0.5 text-xs border border-indigo-100">
                   <Users className="h-3 w-3" /> Bearbeiter: {personName(a.contact) || 'Unbekannt'}
                 </span>
               ))}
+            </div>
+
+            {/* Zeile: erstellt am, Budget, Zeiten */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
               {task.attachments.map(att => (
                 <button
                   key={att.id}
@@ -81,10 +84,6 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
                   <Paperclip className="h-3 w-3" /><span className="max-w-[10rem] truncate">{att.file_name}</span>
                 </button>
               ))}
-            </div>
-
-            {/* Zeile: erstellt am, Budget, Zeiten */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
               <span>erstellt am {fmtDateTimeDE(task.created_at)}</span>
               <span className={over ? 'font-semibold text-red-600' : ''}>
                 Gebucht: {fmtHours(total)}{budget != null ? ` von ${fmtHours(budget)}` : ' (ohne Budget)'}
