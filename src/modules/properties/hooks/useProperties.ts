@@ -88,9 +88,11 @@ export type PropertyUsage = {
   handover_date: string | null
   handover_time: string | null
   handover_notes: string | null
+  handover_by_contact_id?: string | null
   return_date: string | null
   return_time: string | null
   return_notes: string | null
+  return_by_contact_id?: string | null
   children_count: number
   adults_count: number
   extra_beds_count: number
@@ -385,6 +387,14 @@ export type GroupUsage = {
   responsible_contact_id?: string | null
   date_from: string | null
   date_to: string | null
+  handover_date?: string | null
+  handover_time?: string | null
+  handover_notes?: string | null
+  handover_by_contact_id?: string | null
+  return_date?: string | null
+  return_time?: string | null
+  return_notes?: string | null
+  return_by_contact_id?: string | null
   notes: string | null
   sharepoint_url: string | null
   storage_path: string | null

@@ -15,6 +15,7 @@ import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
 import DateRangePicker from '@/components/DateRangePicker'
+import HandoverReturnCards from '@/components/HandoverReturnCards'
 import AngebotValidityGauge from '@/components/AngebotValidityGauge'
 
 // Nur http(s)-Links zulassen; fehlendes Schema (z. B. "drive.google.com/...") ergänzen
@@ -92,9 +93,11 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     handover_date: string
     handover_time: string
     handover_notes: string
+    handover_by_contact_id: string
     return_date: string
     return_time: string
     return_notes: string
+    return_by_contact_id: string
     children_count: string
     adults_count: string
     is_active: boolean
@@ -118,9 +121,11 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     handover_date: '',
     handover_time: '',
     handover_notes: '',
+    handover_by_contact_id: '',
     return_date: '',
     return_time: '',
     return_notes: '',
+    return_by_contact_id: '',
     children_count: '0',
     adults_count: '0',
     is_active: true,
@@ -175,9 +180,11 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       handover_date: existing.handover_date ?? '',
       handover_time: existing.handover_time ?? '',
       handover_notes: existing.handover_notes ?? '',
+      handover_by_contact_id: (existing as any).handover_by_contact_id ?? '',
       return_date: existing.return_date ?? '',
       return_time: existing.return_time ?? '',
       return_notes: existing.return_notes ?? '',
+      return_by_contact_id: (existing as any).return_by_contact_id ?? '',
       children_count: existing.children_count?.toString() ?? '0',
       adults_count: existing.adults_count?.toString() ?? '0',
       is_active: existing.is_active ?? true,
@@ -370,9 +377,11 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         handover_date: form.handover_date || null,
         handover_time: form.handover_time || null,
         handover_notes: form.handover_notes || null,
+        handover_by_contact_id: form.handover_by_contact_id || null,
         return_date: form.return_date || null,
         return_time: form.return_time || null,
         return_notes: form.return_notes || null,
+        return_by_contact_id: form.return_by_contact_id || null,
         children_count: parseInt(form.children_count) || 0,
         adults_count: parseInt(form.adults_count) || 0,
         is_active: form.is_active,
@@ -819,59 +828,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
           </CardContent>
         </Card>
 
-        {/* Übergabe */}
-        <Card>
-          <CardHeader><CardTitle className="text-lg">Übergabe</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Übergabe am</Label>
-                <Input className="mt-1" type="date"
-                  value={form.handover_date} onChange={e => set('handover_date', e.target.value)} />
-              </div>
-              <div>
-                <Label>Übergabe um</Label>
-                <Input className="mt-1" type="time"
-                  value={form.handover_time} onChange={e => set('handover_time', e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <Label>Übergabe Bemerkungen</Label>
-              <textarea
-                className="mt-1 w-full min-h-16 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={form.handover_notes}
-                onChange={e => set('handover_notes', e.target.value)}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Rückgabe */}
-        <Card>
-          <CardHeader><CardTitle className="text-lg">Rückgabe</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Rückgabe am</Label>
-                <Input className="mt-1" type="date"
-                  value={form.return_date} onChange={e => set('return_date', e.target.value)} />
-              </div>
-              <div>
-                <Label>Rückgabe um</Label>
-                <Input className="mt-1" type="time"
-                  value={form.return_time} onChange={e => set('return_time', e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <Label>Rückgabe Bemerkungen</Label>
-              <textarea
-                className="mt-1 w-full min-h-16 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={form.return_notes}
-                onChange={e => set('return_notes', e.target.value)}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        {/* Übergabe + Rückgabe */}
+        <HandoverReturnCards values={form} onChange={(f, v) => set(f, v)} />
 
         {/* Kalender */}
 <Card>

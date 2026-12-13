@@ -10,6 +10,7 @@ import { useIsAdmin, useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import HandoverReturnCards from '@/components/HandoverReturnCards'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -87,6 +88,14 @@ export default function GroupUsageForm() {
         responsible_contact_id: '',
         date_from: '',
         date_to: '',
+        handover_date: '',
+        handover_time: '',
+        handover_by_contact_id: '',
+        handover_notes: '',
+        return_date: '',
+        return_time: '',
+        return_by_contact_id: '',
+        return_notes: '',
         notes: '',
         sharepoint_url: '',
         is_firmly_booked: false,
@@ -129,6 +138,14 @@ export default function GroupUsageForm() {
         responsible_contact_id: (existing as any).responsible_contact_id ?? '',
         date_from: existing.date_from ?? '',
         date_to: existing.date_to ?? '',
+        handover_date: (existing as any).handover_date ?? '',
+        handover_time: (existing as any).handover_time ?? '',
+        handover_by_contact_id: (existing as any).handover_by_contact_id ?? '',
+        handover_notes: (existing as any).handover_notes ?? '',
+        return_date: (existing as any).return_date ?? '',
+        return_time: (existing as any).return_time ?? '',
+        return_by_contact_id: (existing as any).return_by_contact_id ?? '',
+        return_notes: (existing as any).return_notes ?? '',
         notes: existing.notes ?? '',
         sharepoint_url: existing.sharepoint_url ?? '',
         is_firmly_booked: existing.is_firmly_booked ?? false,
@@ -153,6 +170,14 @@ export default function GroupUsageForm() {
           responsible_contact_id: (existing as any).responsible_contact_id ?? '',
           date_from: existing.date_from ?? '',
           date_to: existing.date_to ?? '',
+          handover_date: (existing as any).handover_date ?? '',
+          handover_time: (existing as any).handover_time ?? '',
+          handover_by_contact_id: (existing as any).handover_by_contact_id ?? '',
+          handover_notes: (existing as any).handover_notes ?? '',
+          return_date: (existing as any).return_date ?? '',
+          return_time: (existing as any).return_time ?? '',
+          return_by_contact_id: (existing as any).return_by_contact_id ?? '',
+          return_notes: (existing as any).return_notes ?? '',
           notes: existing.notes ?? '',
           sharepoint_url: existing.sharepoint_url ?? '',
           is_firmly_booked: existing.is_firmly_booked ?? false,
@@ -350,6 +375,14 @@ export default function GroupUsageForm() {
         responsible_contact_id: (form as any).responsible_contact_id || null,
         date_from: form.date_from,
         date_to: form.date_to,
+        handover_date: (form as any).handover_date || null,
+        handover_time: (form as any).handover_time || null,
+        handover_by_contact_id: (form as any).handover_by_contact_id || null,
+        handover_notes: (form as any).handover_notes || null,
+        return_date: (form as any).return_date || null,
+        return_time: (form as any).return_time || null,
+        return_by_contact_id: (form as any).return_by_contact_id || null,
+        return_notes: (form as any).return_notes || null,
         notes: form.notes || null,
         sharepoint_url: form.sharepoint_url || null,
         is_firmly_booked: form.is_firmly_booked ?? false,
@@ -672,6 +705,9 @@ export default function GroupUsageForm() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Übergabe + Rückgabe */}
+          <HandoverReturnCards values={form as any} onChange={(f, v) => setForm((p: any) => ({ ...p, [f]: v }))} />
 
           {/* Dokumente / SharePoint */}
           <Card>
