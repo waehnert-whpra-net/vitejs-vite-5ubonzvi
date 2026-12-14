@@ -75,7 +75,7 @@ export default function TaskCard({
   const budgetNum = task?.hours_budget ?? null
   const overBudget = budgetNum != null && totalHours > budgetNum
   const sortedEntries = [...entries].sort((a, b) =>
-    a.work_date === b.work_date ? a.hour_from - b.hour_from : a.work_date.localeCompare(b.work_date))
+    a.work_date === b.work_date ? b.hour_from - a.hour_from : b.work_date.localeCompare(a.work_date))
 
   const knownNames: Record<string, string> = {}
   task?.assignees.forEach(a => { if (a.contact) knownNames[a.contact_id] = personName(a.contact) })
