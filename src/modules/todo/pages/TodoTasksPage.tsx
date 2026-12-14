@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePersistedState } from '@/hooks/usePersistedState'
@@ -20,6 +20,7 @@ export default function TodoTasksPage() {
   const { data: entries = [] } = useTodoTimeEntries()
   const del = useDeleteTodoTask()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
 
   const [status, setStatus] = usePersistedState<StatusFilter>('todo.status', 'open')
   const [onlyMine, setOnlyMine] = usePersistedState('todo.onlyMine', false)
@@ -126,6 +127,8 @@ export default function TodoTasksPage() {
               entries={entriesByTask.get(t.id) ?? []}
               canEdit={canEdit}
               highlight={focusTaskId === t.id}
+              canRecord={access.canWrite}
+              onRecord={() => navigate(`/todo/times?new=${t.id}`)}
               onEdit={() => { setCreating(false); setEditingId(t.id) }}
               onDelete={canEdit ? () => { if (confirm('Aufgabe wirklich löschen?')) del.mutate(t.id) } : undefined}
             />

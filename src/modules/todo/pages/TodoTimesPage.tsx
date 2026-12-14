@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Clock, Eye, Paperclip, Pencil, Plus, Trash2, UserCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -22,6 +22,18 @@ export default function TodoTimesPage() {
   const [onlyMine, setOnlyMine] = usePersistedState('todo.onlyMyTimes', false)
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [presetTaskId, setPresetTaskId] = useState<string | undefined>()
+  const [params, setParams] = useSearchParams()
+
+  // Sprung aus der ToDo-Liste (Button "Erfassen"): neue Zeit für diese Aufgabe öffnen
+  const newForTask = params.get('new')
+  useEffect(() => {
+    if (!newForTask) return
+    setPresetTaskId(newForTask)
+    setEditingId(null)
+    setCreating(true)
+    setParams({}, { replace: true })
+  }, [newForTask, setParams])
 
   const taskById = new Map(tasks.map(t => [t.id, t]))
   const visible = entries.filter(e => !onlyMine || !access.myContactId || e.worker_contact_id === access.myContactId)
@@ -47,7 +59,7 @@ export default function TodoTimesPage() {
         )}
         <span className="text-sm text-gray-400">{visible.length} {visible.length === 1 ? 'Eintrag' : 'Einträge'} · {fmtHours(total)}</span>
         {access.canWrite && (
-          <Button size="sm" className="ml-auto gap-1.5" onClick={() => { setEditingId(null); setCreating(true) }}>
+          <Button size="sm" className="ml-auto gap-1.5" onClick={() => { setEditingId(null); setPresetTaskId(undefined); setCreating(true) }}>
             <Plus className="h-4 w-4" /> Zeit erfassen
           </Button>
         )}
@@ -55,7 +67,7 @@ export default function TodoTimesPage() {
 
       {creating && access.canWrite && (
         <TimeEntryForm
-          tasks={tasks} entry={null}
+          tasks={tasks} entry={null} presetTaskId={presetTaskId}
           isAdmin={access.isAdmin} myContactId={access.myContactId}
           onDone={() => setCreating(false)}
         />

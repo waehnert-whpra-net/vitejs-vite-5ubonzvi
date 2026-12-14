@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { useHasRole, useIsAdmin, useIsSuperAdmin, useMyRoleName } from '@/hooks/usePermissions'
+import { useHasRole, useIsAdmin, useIsSuperAdmin, useMyRoleName, useIsSaunameister } from '@/hooks/usePermissions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Home, Users, CalendarDays,
   BookOpen, Receipt, CreditCard, FileInput, BookMarked, Tag,
   Contact2, MapPin, Wrench, UsersRound, Package, FileText,
-  Pencil, Trash2, Plus, X, Check,
+  Pencil, Trash2, Plus, X, Check, ListChecks,
 } from 'lucide-react'
 import {
   useContactTypes,
@@ -32,6 +32,7 @@ const MAIN_ITEMS = [
   { path: '/properties/units',  label: 'Einheiten',       icon: Home },
   { path: '/properties/usages', label: 'Nutzungen',       icon: Users },
   { path: '/calendar',          label: 'Kalender',        icon: CalendarDays },
+  { path: '/todo',              label: 'ToDo',            icon: ListChecks },
 ]
 
 const ACCOUNTING_ITEMS = [
@@ -254,6 +255,7 @@ export default function Dashboard() {
   const { data: myRoleName } = useMyRoleName()
 
   const [contactTypesOpen, setContactTypesOpen] = useState(false)
+  const isSaunameister = useIsSaunameister()
 
   // ── Rolle bestimmen (echter Rollenname aus der Datenbank) ───────────────
   const roleName = myRoleName ?? (isSuperAdmin ? 'Super-Admin' : hasRole ? 'Mitarbeiter' : 'Gast')
@@ -307,7 +309,7 @@ export default function Dashboard() {
   )
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
 
       {/* ── Überschrift ───────────────────────────────────────────────────── */}
       <div>
@@ -316,11 +318,11 @@ export default function Dashboard() {
 
       {/* ── Login-Info + Rolle ────────────────────────────────────────────── */}
       {user && (
-        <div className="flex items-end justify-between gap-4">
-          <div className="text-gray-600 text-sm space-y-0.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div className="min-w-0 text-gray-600 text-sm space-y-0.5">
             <p>
               <span className="font-medium text-gray-800">{providerLabel}:</span>{' '}
-              <span className="font-mono text-gray-700">{user.email}</span>
+              <span className="font-mono text-gray-700 break-all">{user.email}</span>
             </p>
             {fullName && (
               <p className="text-lg font-semibold text-gray-900">
@@ -331,7 +333,7 @@ export default function Dashboard() {
 
           {/* Rollen-Badge rechts neben dem Willkommensspruch */}
           {!isLoading && (
-            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-semibold whitespace-nowrap flex-shrink-0 ${roleColor}`}>
+            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-semibold self-start sm:self-auto sm:whitespace-nowrap sm:flex-shrink-0 ${roleColor}`}>
               <RoleIcon className="h-4 w-4" />
               Du bist als <span className="font-bold">{roleName}</span> eingeloggt
             </div>
@@ -368,7 +370,7 @@ export default function Dashboard() {
             <div>
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Hauptbereiche</p>
               <div className="flex flex-wrap gap-2">
-                {MAIN_ITEMS.map(item => (
+                {MAIN_ITEMS.filter(i => i.path !== '/todo' || !isSaunameister).map(item => (
                   <NavBtn
                     key={item.path}
                     {...item}

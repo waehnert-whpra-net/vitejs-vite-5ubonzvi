@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperclip, Pencil, Trash2, UserCircle, Users } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperclip, Pencil, Plus, Trash2, UserCircle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -14,10 +14,13 @@ type Props = {
   highlight?: boolean
   onEdit: () => void
   onDelete?: () => void
+  /** Neue Zeit für diese Aufgabe erfassen (nur wenn der Nutzer Zeiten erfassen darf) */
+  canRecord?: boolean
+  onRecord?: () => void
 }
 
 /** Übersichtsbalken einer Aufgabe (nur Anzeige). Bearbeiten erst über das Stift-Symbol. */
-export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onDelete }: Props) {
+export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onDelete, canRecord, onRecord }: Props) {
   const [showTimes, setShowTimes] = useState(!!highlight)
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -121,6 +124,18 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
 
         {showTimes && (
           <div className="mt-3 rounded-md bg-gray-50 border border-gray-200 divide-y">
+            {/* Gesamtsumme oben, damit man bei vielen Zeiten nicht scrollen muss */}
+            <div className="px-3 py-2 text-sm font-medium text-gray-800 flex items-center justify-between gap-2">
+              <span>Gesamt</span>
+              <span className="flex items-center gap-3">
+                {fmtHours(total)}
+                {canRecord && (
+                  <Button type="button" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onRecord}>
+                    <Plus className="h-3.5 w-3.5" /> Erfassen
+                  </Button>
+                )}
+              </span>
+            </div>
             {sorted.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">Noch keine Zeiten gebucht</p>}
             {sorted.map(e => (
               <div key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
@@ -131,11 +146,6 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
                 {e.notes && <span className="basis-full text-xs text-gray-500 whitespace-pre-line">{e.notes}</span>}
               </div>
             ))}
-            {sorted.length > 0 && (
-              <div className="px-3 py-2 text-sm font-medium text-gray-800 flex justify-between">
-                <span>Gesamt</span><span>{fmtHours(total)}</span>
-              </div>
-            )}
           </div>
         )}
       </CardContent>
