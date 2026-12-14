@@ -217,6 +217,22 @@ export default function GroupUsageForm() {
     })
   }
 
+  // Alle im Event-Zeitraum freien Einheiten mit mindestens einem Bett zuordnen
+  // (Vorbelegung wie beim Einzelklick: Personen = Bettenzahl)
+  const assignableUnits = ((availableUnits ?? []) as any[]).filter(
+    u => u.is_available && (u.max_persons ?? 0) > 0 && !unitPersons.has(u.id)
+  )
+  const assignAllAvailable = () => {
+    setUnitPersons(prev => {
+      const next = new Map(prev)
+      for (const u of assignableUnits) {
+        if (next.has(u.id)) continue
+        next.set(u.id, { adults: u.max_persons ?? 0, children: 0, extraBeds: 0 })
+      }
+      return next
+    })
+  }
+
   // Bereits gespeicherte Einzelnutzung einer Einheit dieses Events (falls vorhanden)
   const usageForUnit = (unitId: string) =>
     (existing?.usages ?? []).find((u: any) => u.unit_id === unitId && u.is_active !== false)
@@ -920,15 +936,31 @@ export default function GroupUsageForm() {
             <CardContent className="flex flex-col flex-1 min-h-0">
               {dateRangeOk && availableUnits && (
                 <div className="flex flex-col flex-1 min-h-0">
-                  {/* Einheiten-Suchfilter */}
-                  <div className="relative mb-3 shrink-0">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
-                      placeholder="Einheiten filtern…"
-                      value={unitSearch}
-                      onChange={e => setUnitSearch(e.target.value)}
-                      className="pl-10"
-                    />
+                  {/* Einheiten-Suchfilter + Button "alle freien zuordnen" */}
+                  <div className="mb-3 shrink-0 flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[10rem]">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Einheiten filtern…"
+                        value={unitSearch}
+                        onChange={e => setUnitSearch(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                    {!isReadOnly && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 whitespace-nowrap"
+                        disabled={assignableUnits.length === 0}
+                        onClick={assignAllAvailable}
+                        title="Ordnet alle im Zeitraum freien Einheiten mit mindestens einem Bett zu"
+                      >
+                        <Bed className="h-4 w-4" />
+                        Alle freien zuordnen ({assignableUnits.length})
+                      </Button>
+                    )}
                   </div>
                 {/* Scrollbereich: auf Desktop flex-1 (table-cell gibt definierte Höhe),
                     auf Mobile max-h als Fallback */}
