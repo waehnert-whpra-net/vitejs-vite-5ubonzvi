@@ -972,6 +972,17 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                         contact_id: form.contact_id || undefined,
                         service_from: form.date_from || undefined,
                         service_to: form.date_to || undefined,
+                        subject_line2: (() => {
+                          const name = (selectedUnit?.name ?? '').trim()
+                          if (!name) return undefined
+                          const de = (iso: string) => {
+                            const [y, m, d] = iso.split('-')
+                            return `${d}.${m}.${y}`
+                          }
+                          if (!form.date_from) return name
+                          if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
+                          return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
+                        })(),
                         initial_items: initialItems,
                         returnTo: id ? `/properties/usages/${id}/edit` : undefined,
                       }
