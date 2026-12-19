@@ -902,13 +902,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
           </CardContent>
         </Card>
 
-        {/* Beleginhalt (nicht für Saunameister) */}
-        {!isSaunameister && (
+        {/* Beleginhalt (Saunameister sehen den Kasten, können die Seite aber nicht öffnen) */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Receipt className="h-4 w-4 text-blue-500" />
-              {id ? (
+              {id && !isSaunameister ? (
                 <button
                   type="button"
                   onClick={openBeleginhalt}
@@ -933,6 +932,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               }}
               disabled={isReadOnly}
             />
+            {!isSaunameister && (
             <p className="text-xs text-gray-500">
               {!id
                 ? 'Erst nach dem Speichern verfügbar.'
@@ -940,9 +940,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                   ? `Gespeichert ${new Date(beleginhaltDraft.updated_at).toLocaleString('de-DE')}${beleginhaltDraft.updated_by_name ? ` · ${beleginhaltDraft.updated_by_name}` : ''}`
                   : 'Noch kein Beleginhalt gespeichert. Positionen, Betreff und Klauseln für Angebot/Rechnung erfassen.'}
             </p>
+            )}
           </CardContent>
         </Card>
-        )}
 
         {/* Dokumente & Verträge */}
         <Card>
