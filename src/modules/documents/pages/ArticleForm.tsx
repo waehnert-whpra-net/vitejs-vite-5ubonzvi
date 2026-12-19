@@ -138,6 +138,14 @@ export default function ArticleForm() {
               <Label>Bezeichnung *</Label>
               <Input className="mt-1" value={form.name} onChange={e => set('name', e.target.value)}
                 placeholder="z.B. Übernachtung Erwachsener" />
+              <p className="text-xs text-gray-400 mt-1">
+                Platzhalter: <code className="bg-gray-100 px-1 rounded">{'<Zeitraum>'}</code>{' '}
+                <code className="bg-gray-100 px-1 rounded">{'<Name>'}</code>{' '}
+                <code className="bg-gray-100 px-1 rounded">{'<Kürzel>'}</code>{' '}
+                <code className="bg-gray-100 px-1 rounded">{'<Bereich>'}</code>{' '}
+                <code className="bg-gray-100 px-1 rounded">{'<Lage>'}</code>{' '}
+                – werden beim Einfügen in einen Beleg ersetzt.
+              </p>
             </div>
             <div>
               <Label>Beschreibung (optional)</Label>

@@ -57,6 +57,17 @@ function newItem(overrides?: Partial<ItemDraft>): ItemDraft {
 function fmtEur(n: number) {
   return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 }
+// Zeitraum als Text für den Platzhalter <Zeitraum>: "01.01.2027 - 03.01.2027" (ein Tag: nur das Datum)
+function formatPeriodText(from?: string | null, to?: string | null): string {
+  const f = (s: string) => {
+    const [y, m, d] = s.slice(0, 10).split('-')
+    return `${d}.${m}.${y}`
+  }
+  if (from && to) return from === to ? f(from) : `${f(from)} - ${f(to)}`
+  if (from) return f(from)
+  return ''
+}
+
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return '–'
   return new Date(iso).toLocaleDateString('de-DE')
@@ -191,8 +202,10 @@ export default function DocumentForm() {
     unit_short_code?: string
     unit_area_name?: string
     unit_location?: string
+    period?: string
   }): string {
     return template
+      .replace(/<Zeitraum>/g, unit.period ?? '')
       .replace(/<Name>/g, unit.unit_name ?? '')
       .replace(/<Kürzel>/g, unit.unit_short_code ?? '')
       .replace(/<Bereich>/g, unit.unit_area_name ?? '')
@@ -291,7 +304,7 @@ export default function DocumentForm() {
         if (!a) return null
         const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
         return newItem({
-          description: substitutePlaceholders(a.name, unitCtx),
+          description: substitutePlaceholders(a.name, { ...unitCtx, period: formatPeriodText(prefill?.service_from, prefill?.service_to) }),
           quantity: (itemQty ?? a.quantity).toString(),
           gross_unit_price: gross.toFixed(2),
           vat_rate: a.vat_rate.toString(),
@@ -439,9 +452,16 @@ export default function DocumentForm() {
       unit_area_name: unit.area?.name ?? undefined,
       unit_location: unit.location ?? undefined,
     } : {}
+    // Zeitraum: Leistungszeitraum des Belegs, sonst Zeitraum der verknüpften Nutzung / des Events
+    const lg = linkedGroupUsage as any
+    const lu = linkedUsage as any
+    const period = serviceFrom
+      ? formatPeriodText(serviceFrom, serviceTo)
+      : lg?.date_from ? formatPeriodText(lg.date_from, lg.date_to)
+      : formatPeriodText(lu?.date_from, lu?.date_to)
     setItems(prev => prev.map(it => it.key === itemKey ? {
       ...it,
-      description: substitutePlaceholders(a.name, unitCtx),
+      description: substitutePlaceholders(a.name, { ...unitCtx, period }),
       quantity: a.quantity.toString(),
       gross_unit_price: gross.toFixed(2),
       vat_rate: a.vat_rate.toString(),
