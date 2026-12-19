@@ -773,6 +773,38 @@ export default function GroupUsageForm() {
                 }}
                 disabled={isReadOnly}
               />
+              {/* Verknüpfte Belege */}
+              {linkedDocs.length > 0 && (
+                <div>
+                  <p className="text-xs font-medium text-gray-500 mb-2">Verknüpfte Belege</p>
+                  <ul className="space-y-1">
+                    {linkedDocs.map(doc => (
+                      <li key={doc.id}>
+                        <a
+                          href={`/documents/${doc.id}/edit`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 text-sm text-blue-700 hover:underline hover:text-blue-900 group"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-blue-400 group-hover:text-blue-600" />
+                          <span>
+                            {doc.document_type?.name ?? 'Beleg'}
+                            {' '}
+                            <span className="font-mono">{doc.document_number}</span>
+                            {' '}
+                            <span className="text-gray-500">
+                              vom {new Date(doc.date).toLocaleDateString('de-DE')}
+                            </span>
+                            {doc.created_by_name && (
+                              <span className="text-gray-400 text-xs ml-1">· {doc.created_by_name}</span>
+                            )}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="text-xs text-gray-500">
                 {!id
                   ? 'Erst nach dem Speichern verfügbar.'
@@ -850,40 +882,6 @@ export default function GroupUsageForm() {
                       className="mt-1 font-mono text-xs"
                     />
                   </div>
-                </div>
-              )}
-
-              
-              {/* Verknüpfte Belege */}
-              {linkedDocs.length > 0 && (
-                <div className="pt-2 border-t">
-                  <p className="text-xs font-medium text-gray-500 mb-2">Verknüpfte Belege</p>
-                  <ul className="space-y-1">
-                    {linkedDocs.map(doc => (
-                      <li key={doc.id}>
-                        <a
-                          href={`/documents/${doc.id}/edit`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-2 text-sm text-blue-700 hover:underline hover:text-blue-900 group"
-                        >
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-blue-400 group-hover:text-blue-600" />
-                          <span>
-                            {doc.document_type?.name ?? 'Beleg'}
-                            {' '}
-                            <span className="font-mono">{doc.document_number}</span>
-                            {' '}
-                            <span className="text-gray-500">
-                              vom {new Date(doc.date).toLocaleDateString('de-DE')}
-                            </span>
-                            {doc.created_by_name && (
-                              <span className="text-gray-400 text-xs ml-1">· {doc.created_by_name}</span>
-                            )}
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               )}
             </CardContent>
