@@ -14,7 +14,8 @@ import {
   fetchKlauselIdsForArticles,
 } from '@/modules/documents/hooks/useKlauseln'
 import { useContacts } from '@/hooks/useContacts'
-import { useIsSuperAdmin } from '@/hooks/usePermissions'
+import { useIsSuperAdmin, useCanWrite } from '@/hooks/usePermissions'
+import { useDocumentDraft, useSaveDocumentDraft, type DraftKind, type DraftContent } from '@/modules/documents/hooks/useDocumentDrafts'
 import { usePropertyUsage, usePropertyUsages, useGroupUsage, useGroupUsages } from '@/modules/properties/hooks/useProperties'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -171,9 +172,11 @@ function LfdNrInput({ pos, total, disabled, onMove }: {
   )
 }
 
-export default function DocumentForm() {
+export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = {}) {
   const navigate = useNavigate()
-  const { id } = useParams()
+  const { id, ownerId } = useParams()
+  // Beleginhalt-Modus: Inhalt wird als Entwurf zur Nutzung / zum Event gespeichert (noch kein Beleg)
+  const isDraft = !!draftKind
   const location = useLocation()
 
   // Wenn aus Nutzung geöffnet: Kontext vorbelegen
@@ -235,13 +238,17 @@ export default function DocumentForm() {
   const duplicateDoc = useDuplicateDocument()
   const deleteDoc = useDeleteDocument()
   const { data: isSuperAdmin } = useIsSuperAdmin()
+  const canWriteDraft = useCanWrite()
+  const { data: draft, isLoading: draftLoading } = useDocumentDraft(draftKind ?? 'usage', isDraft ? ownerId : undefined)
+  const saveDraft = useSaveDocumentDraft()
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
 
   // ─── Formularstate ──────────────────────────────────────────────────────────
   const [docTypeId, setDocTypeId] = useState(prefill?.document_type_id ?? '')
   const [contactId, setContactId] = useState(prefill?.contact_id ?? '')
   const [contactSearch, setContactSearch] = useState('')
-  const [usageId, setUsageId] = useState(prefill?.usage_id ?? '')
-  const [groupUsageId, setGroupUsageId] = useState(prefill?.group_usage_id ?? '')
+  const [usageId, setUsageId] = useState(prefill?.usage_id ?? (draftKind === 'usage' ? ownerId ?? '' : ''))
+  const [groupUsageId, setGroupUsageId] = useState(prefill?.group_usage_id ?? (draftKind === 'group' ? ownerId ?? '' : ''))
   const [usageSearch, setUsageSearch] = useState('')
   const [usageDropdownOpen, setUsageDropdownOpen] = useState(false)
   const [subjectLine2, setSubjectLine2] = useState(prefill?.subject_line2 ?? '')
@@ -283,6 +290,24 @@ export default function DocumentForm() {
     }
   }, [existing])
 
+  // Beleginhalt-Entwurf laden (einmalig); ohne Entwurf gilt die Vorbelegung aus der Nutzung
+  const draftApplied = useRef(false)
+  useEffect(() => {
+    if (!isDraft || draftLoading || draftApplied.current) return
+    draftApplied.current = true
+    if (!draft) { setKlauselnActive(true); return }
+    const c = draft.content
+    setContactId(c.contactId ?? '')
+    setSubjectLine2(c.subjectLine2 ?? '')
+    setServiceFrom(c.serviceFrom ?? '')
+    setServiceTo(c.serviceTo ?? '')
+    setNotes(c.notes ?? '')
+    setKlauselnActive(c.klauselnActive ?? false)
+    setSelectedKlauselIds(new Set(c.klauselIds ?? []))
+    if (c.items?.length) setItems(c.items.map(it => newItem({ ...it })))
+    setDraftSavedAt(draft.updated_at)
+  }, [isDraft, draftLoading, draft])
+
   // Verknüpfte Klauseln aus DB laden (nur für bestehende Dokumente)
   useEffect(() => {
     if (docKlauselLoaded) {
@@ -297,6 +322,7 @@ export default function DocumentForm() {
   useEffect(() => {
     const initItems = prefill?.initial_items
     if (!initItems?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
+    if (isDraft && (draftLoading || draft)) return
     hasAppliedInitialArticles.current = true
     const initialItems = initItems
       .map(({ article_id, quantity: itemQty, ...unitCtx }) => {
@@ -320,16 +346,16 @@ export default function DocumentForm() {
         if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
       }).catch(() => {/* silent – Klauseln sind optional */})
     }
-  }, [articles])
+  }, [articles, draftLoading])
 
   // Ersten Dokumenttyp vorwählen
   useEffect(() => {
-    if (!docTypeId && docTypes.length > 0) setDocTypeId(docTypes[0].id)
+    if (!isDraft && !docTypeId && docTypes.length > 0) setDocTypeId(docTypes[0].id)
   }, [docTypes])
 
   // Switch-Default je Belegtyp (nur neue Dokumente; bestehende laden gespeicherten Wert)
   useEffect(() => {
-    if (isEdit) return
+    if (isEdit || isDraft) return
     const type = docTypes.find(t => t.id === docTypeId)
     if (!type) return
     setKlauselnActive(type.name.toLowerCase().includes('angebot'))
@@ -473,6 +499,87 @@ export default function DocumentForm() {
     fetchKlauselIdsForArticles([a.id]).then(ids => {
       if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
     }).catch(() => {/* silent */})
+  }
+
+  // ─── Beleginhalt (Entwurf) ──────────────────────────────────────────────────
+  const draftBackUrl = prefill?.returnTo
+    ?? (draftKind === 'group' ? `/properties/group-usages/${ownerId}/edit` : `/properties/usages/${ownerId}/edit`)
+
+  const buildDraftContent = (): DraftContent => ({
+    contactId,
+    subjectLine2,
+    serviceFrom,
+    serviceTo,
+    notes,
+    klauselnActive,
+    klauselIds: [...selectedKlauselIds],
+    items: items
+      .filter(it => it.description.trim() || it.gross_unit_price)
+      .map(it => ({
+        description: it.description,
+        quantity: it.quantity,
+        gross_unit_price: it.gross_unit_price,
+        vat_rate: it.vat_rate,
+        article_id: it.article_id,
+      })),
+  })
+
+  const persistDraft = async () => {
+    if (!draftKind || !ownerId) return
+    await saveDraft.mutateAsync({ kind: draftKind, ownerId, content: buildDraftContent() })
+    setDraftSavedAt(new Date().toISOString())
+  }
+
+  const handleSaveDraft = async () => {
+    setSaving(true); setError(null)
+    try { await persistDraft() }
+    catch (err: any) { setError(err.message ?? 'Fehler beim Speichern') }
+    finally { setSaving(false) }
+  }
+
+  // Beleg (Angebot / Rechnung) aus dem Beleginhalt erzeugen; der Beleginhalt bleibt bestehen
+  const handleCreateFromDraft = async (typeKeyword: 'angebot' | 'rechnung') => {
+    const type = docTypes.find(t => t.name.toLowerCase().includes(typeKeyword))
+    if (!type) { setError(`Belegtyp "${typeKeyword === 'angebot' ? 'Angebot' : 'Rechnung'}" nicht gefunden – bitte im Setup anlegen.`); return }
+    if (!items.some(it => it.description.trim())) { setError('Bitte mindestens eine Position erfassen.'); return }
+    setSaving(true); setError(null)
+    try {
+      await persistDraft()
+      const docId = await createDoc.mutateAsync({
+        document_type_id: type.id,
+        prefix: type.prefix ?? 'X',
+        contact_id: contactId || null,
+        usage_id: usageId || null,
+        group_usage_id: groupUsageId || null,
+        subject_line2: subjectLine2 || null,
+        service_from: serviceFrom || null,
+        service_to: serviceTo || null,
+        notes: notes || null,
+        klauseln_active: klauselnActive,
+      })
+      for (const klauselId of selectedKlauselIds) {
+        await addDocKlausel.mutateAsync({ documentId: docId!, klauselId })
+      }
+      await saveItems.mutateAsync({
+        documentId: docId!,
+        items: items
+          .filter(it => it.description.trim())
+          .map((it, i) => ({
+            document_id: docId!,
+            position: i + 1,
+            description: it.description.trim(),
+            quantity: parseFloat(it.quantity) || 1,
+            gross_unit_price: parseFloat(it.gross_unit_price) || 0,
+            vat_rate: parseFloat(it.vat_rate) || 0,
+            article_id: it.article_id,
+          })),
+      })
+      navigate(`/documents/${docId}/edit`, { state: { returnTo: draftBackUrl } })
+    } catch (err: any) {
+      setError(err.message ?? 'Fehler beim Erstellen des Belegs')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleDelete = async () => {
@@ -714,7 +821,7 @@ export default function DocumentForm() {
     navigate(`/documents/${newId}/edit`)
   }
 
-  if (isLoading && isEdit) return <div className="p-6 text-gray-500">Wird geladen…</div>
+  if ((isLoading && isEdit) || (isDraft && draftLoading)) return <div className="p-6 text-gray-500">Wird geladen…</div>
 
   // ─── Erste Betreff-Zeile (automatisch) ──────────────────────────────────────
   const docNumber = existing?.document_number ?? (selectedType ? `${selectedType.prefix}-…` : '…')
@@ -726,13 +833,13 @@ export default function DocumentForm() {
     <div className="p-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate(prefill?.returnTo ?? '/documents')}>
+        <Button variant="ghost" size="icon" onClick={() => navigate(isDraft ? draftBackUrl : (prefill?.returnTo ?? '/documents'))}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-gray-900">
-              {isEdit ? (existing?.document_number ?? 'Beleg') : 'Neuer Beleg'}
+              {isDraft ? 'Beleginhalt' : isEdit ? (existing?.document_number ?? 'Beleg') : 'Neuer Beleg'}
             </h1>
             {isFinalized && (
               <Badge className="bg-gray-100 text-gray-600 border border-gray-200 gap-1">
@@ -743,8 +850,30 @@ export default function DocumentForm() {
           {existing?.document_type?.name && (
             <p className="text-sm text-gray-500">{existing.document_type.name}</p>
           )}
+          {isDraft && (
+            <p className="text-sm text-gray-500">
+              {draftKind === 'group'
+                ? ((linkedGroupUsage as any)?.name ?? 'Gastro Event')
+                : (linkedUsage ? usageLabel(linkedUsage as any) : 'Einzelnutzung')}
+              {draftSavedAt && <span className="text-gray-400"> · gespeichert {new Date(draftSavedAt).toLocaleString('de-DE')}</span>}
+            </p>
+          )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap justify-end">
+          {isDraft && canWriteDraft && (
+            <>
+              <Button variant="outline" onClick={handleSaveDraft} disabled={saving} className="gap-2">
+                <Save className="h-4 w-4" />
+                {saving ? 'Wird gespeichert…' : 'Speichern'}
+              </Button>
+              <Button onClick={() => handleCreateFromDraft('angebot')} disabled={saving} className="gap-2">
+                <FileText className="h-4 w-4" /> Angebot erstellen
+              </Button>
+              <Button onClick={() => handleCreateFromDraft('rechnung')} disabled={saving} className="gap-2 bg-green-600 hover:bg-green-700">
+                <FileText className="h-4 w-4" /> Rechnung erstellen
+              </Button>
+            </>
+          )}
           {isEdit && isSuperAdmin && (
             <Button
               variant="outline"
@@ -775,7 +904,7 @@ export default function DocumentForm() {
                   : <><FileText className="h-4 w-4" /> PDF erstellen & abschließen</>}
             </Button>
           )}
-          {!isFinalized && (
+          {!isFinalized && !isDraft && (
             <Button onClick={handleSave} disabled={saving} className="gap-2">
               <Save className="h-4 w-4" />
               {saving ? 'Wird gespeichert…' : isEdit ? 'Beleg Ändern' : 'Beleg Erstellen'}
@@ -792,7 +921,7 @@ export default function DocumentForm() {
         <div className="lg:col-span-2 space-y-4">
 
           {/* Belegtyp – nur bei neuem Beleg */}
-          {!isEdit && (
+          {!isEdit && !isDraft && (
             <Card>
               <CardHeader><CardTitle className="text-base">Belegtyp</CardTitle></CardHeader>
               <CardContent>
@@ -1164,7 +1293,7 @@ export default function DocumentForm() {
           </Card>
 
           {/* Nutzungsverknüpfung */}
-          <Card>
+          {!isDraft && <Card>
             <CardHeader><CardTitle className="text-base">Nutzung (optional)</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {groupUsageId && linkedGroupUsage ? (
@@ -1253,7 +1382,7 @@ export default function DocumentForm() {
                 </div>
               )}
             </CardContent>
-          </Card>
+          </Card>}
 
           {/* Notizen – füllt verbleibende Höhe */}
           <Card className="flex flex-col flex-1">

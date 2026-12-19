@@ -17,6 +17,7 @@ import {
   ArrowLeft, Save, CalendarDays, Building2,
   Link, FolderOpen, Check, X, Bed, Users, Trash2, Loader2, UserPlus, FolderPlus, ExternalLink, Receipt, Search, FileText, Pencil, UserCog, Minus,
 } from 'lucide-react'
+import { useDocumentDraft } from '@/modules/documents/hooks/useDocumentDrafts'
 import { useDocumentsByGroupUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -38,6 +39,7 @@ export default function GroupUsageForm() {
 
   const { data: existing } = useGroupUsage(id ?? '')
   const { data: allUnits = [] } = usePropertyUnits()
+  const { data: beleginhaltDraft } = useDocumentDraft('group', id)
   const { data: linkedDocs = [] } = useDocumentsByGroupUsage(id ?? null)
 
   // Letztes Angebot-Datum aus verknüpften Belegen ableiten
@@ -495,6 +497,53 @@ export default function GroupUsageForm() {
     </div>
   )
 
+  // Beleginhalt öffnen (Vorbelegung gilt nur, wenn noch kein Entwurf gespeichert ist)
+  const openBeleginhalt = () => {
+                      const dateFrom = form.date_from ? new Date(form.date_from) : null
+                      const dateTo = form.date_to ? new Date(form.date_to) : null
+                      const nights = dateFrom && dateTo
+                        ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
+                        : 1
+                      const initialItems = (existing?.usages ?? [])
+                        .map(u => {
+                          const unit = u.unit as any
+                          if (!unit?.article_id) return null
+                          const persons_data = unitPersons.get(u.unit_id ?? '')
+                          const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0) + (persons_data?.extraBeds ?? 0)
+                          const quantity = persons > 0 ? nights * persons : nights
+                          return {
+                            article_id: unit.article_id as string,
+                            unit_name: unit.name ?? undefined,
+                            unit_short_code: unit.short_code ?? undefined,
+                            unit_area_name: unit.area?.name ?? undefined,
+                            unit_location: unit.location ?? undefined,
+                            quantity,
+                          }
+                        })
+                        .filter((x): x is NonNullable<typeof x> => x !== null)
+                      navigate(`/properties/group-usages/${id}/beleginhalt`, {
+                        state: {
+                          group_usage_id: id,
+                          contact_id: form.contact_id || undefined,
+                          service_from: form.date_from || undefined,
+                          service_to: form.date_to || undefined,
+                          subject_line2: (() => {
+                            const name = (form.name ?? '').trim()
+                            if (!name) return undefined
+                            const de = (iso: string) => {
+                              const [y, m, d] = iso.split('-')
+                              return `${d}.${m}.${y}`
+                            }
+                            if (!form.date_from) return name
+                            if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
+                            return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
+                          })(),
+                          initial_items: initialItems,
+                          returnTo: id && id !== 'new' ? `/properties/group-usages/${id}/edit` : undefined,
+                        }
+                      })
+  }
+
   return (
     <div className="p-6 max-w-4xl mx-auto">
       {/* Header */}
@@ -722,6 +771,36 @@ export default function GroupUsageForm() {
             </CardContent>
           </Card>
 
+          {/* Beleginhalt */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-blue-500" />
+                {id ? (
+                  <button
+                    type="button"
+                    onClick={openBeleginhalt}
+                    className="hover:text-blue-700 hover:underline text-left"
+                    title="Beleginhalt öffnen"
+                  >
+                    Beleginhalt →
+                  </button>
+                ) : (
+                  <span>Beleginhalt</span>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-gray-500">
+                {!id
+                  ? 'Erst nach dem Speichern verfügbar.'
+                  : beleginhaltDraft
+                    ? `Gespeichert ${new Date(beleginhaltDraft.updated_at).toLocaleString('de-DE')}${beleginhaltDraft.updated_by_name ? ` · ${beleginhaltDraft.updated_by_name}` : ''}`
+                    : 'Noch kein Beleginhalt gespeichert. Positionen, Betreff und Klauseln für Angebot/Rechnung erfassen.'}
+              </p>
+            </CardContent>
+          </Card>
+
           {/* Dokumente / SharePoint */}
           <Card>
             <CardHeader>
@@ -792,65 +871,7 @@ export default function GroupUsageForm() {
                 </div>
               )}
 
-              {/* Beleg erstellen */}
-              {id && (
-                <div className="pt-2 border-t">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 w-full justify-center"
-                    onClick={() => {
-                      const dateFrom = form.date_from ? new Date(form.date_from) : null
-                      const dateTo = form.date_to ? new Date(form.date_to) : null
-                      const nights = dateFrom && dateTo
-                        ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
-                        : 1
-                      const initialItems = (existing?.usages ?? [])
-                        .map(u => {
-                          const unit = u.unit as any
-                          if (!unit?.article_id) return null
-                          const persons_data = unitPersons.get(u.unit_id ?? '')
-                          const persons = (persons_data?.adults ?? 0) + (persons_data?.children ?? 0) + (persons_data?.extraBeds ?? 0)
-                          const quantity = persons > 0 ? nights * persons : nights
-                          return {
-                            article_id: unit.article_id as string,
-                            unit_name: unit.name ?? undefined,
-                            unit_short_code: unit.short_code ?? undefined,
-                            unit_area_name: unit.area?.name ?? undefined,
-                            unit_location: unit.location ?? undefined,
-                            quantity,
-                          }
-                        })
-                        .filter((x): x is NonNullable<typeof x> => x !== null)
-                      navigate('/documents/new', {
-                        state: {
-                          group_usage_id: id,
-                          contact_id: form.contact_id || undefined,
-                          service_from: form.date_from || undefined,
-                          service_to: form.date_to || undefined,
-                          subject_line2: (() => {
-                            const name = (form.name ?? '').trim()
-                            if (!name) return undefined
-                            const de = (iso: string) => {
-                              const [y, m, d] = iso.split('-')
-                              return `${d}.${m}.${y}`
-                            }
-                            if (!form.date_from) return name
-                            if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
-                            return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
-                          })(),
-                          initial_items: initialItems,
-                          returnTo: id && id !== 'new' ? `/properties/group-usages/${id}/edit` : undefined,
-                        }
-                      })
-                    }}
-                  >
-                    <Receipt className="h-4 w-4" />
-                    Beleg erstellen
-                  </Button>
-                </div>
-              )}
-
+              
               {/* Verknüpfte Belege */}
               {linkedDocs.length > 0 && (
                 <div className="pt-2 border-t">

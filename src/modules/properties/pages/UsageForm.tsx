@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft, Save, Search, UserPlus, UserCog, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X, CalendarDays } from 'lucide-react'
+import { useDocumentDraft } from '@/modules/documents/hooks/useDocumentDrafts'
 import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -65,6 +66,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const { data: employees = [] } = useEmployeeContacts()
   const { data: appSettings } = useAppSettings(['default_documents_folder'])
   const baseFolder = appSettings?.default_documents_folder ?? ''
+  const { data: beleginhaltDraft } = useDocumentDraft('usage', id)
   const { data: linkedDocs = [] } = useDocumentsByUsage(id ?? '')
 
   // Letztes Angebot-Datum aus verknüpften Belegen ableiten
@@ -408,6 +410,49 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     } finally {
       setSaving(false)
     }
+  }
+
+  // Beleginhalt öffnen (Vorbelegung gilt nur, wenn noch kein Entwurf gespeichert ist)
+  const openBeleginhalt = () => {
+                    const selectedUnit = units.find(u => u.id === form.unit_id)
+                    const adults = parseInt(form.adults_count) || 0
+                    const children = parseInt(form.children_count) || 0
+                    const persons = adults + children
+                    const dateFrom = form.date_from ? new Date(form.date_from) : null
+                    const dateTo = form.date_to ? new Date(form.date_to) : null
+                    const nights = dateFrom && dateTo
+                      ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
+                      : 1
+                    const quantity = persons > 0 ? nights * persons : nights
+                    const initialItems = selectedUnit?.article_id ? [{
+                      article_id: selectedUnit.article_id,
+                      unit_name: selectedUnit.name ?? undefined,
+                      unit_short_code: selectedUnit.short_code ?? undefined,
+                      unit_area_name: (selectedUnit as any).area?.name ?? undefined,
+                      unit_location: selectedUnit.location ?? undefined,
+                      quantity,
+                    }] : []
+                    navigate(`/properties/usages/${id}/beleginhalt`, {
+                      state: {
+                        usage_id: id,
+                        contact_id: form.contact_id || undefined,
+                        service_from: form.date_from || undefined,
+                        service_to: form.date_to || undefined,
+                        subject_line2: (() => {
+                          const name = (selectedUnit?.name ?? '').trim()
+                          if (!name) return undefined
+                          const de = (iso: string) => {
+                            const [y, m, d] = iso.split('-')
+                            return `${d}.${m}.${y}`
+                          }
+                          if (!form.date_from) return name
+                          if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
+                          return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
+                        })(),
+                        initial_items: initialItems,
+                        returnTo: id ? `/properties/usages/${id}/edit` : undefined,
+                      }
+                    })
   }
 
   return (
@@ -880,6 +925,38 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
           </CardContent>
         </Card>
 
+        {/* Beleginhalt (nicht für Saunameister) */}
+        {!isSaunameister && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-blue-500" />
+              {id ? (
+                <button
+                  type="button"
+                  onClick={openBeleginhalt}
+                  className="hover:text-blue-700 hover:underline text-left"
+                  title="Beleginhalt öffnen"
+                >
+                  Beleginhalt →
+                </button>
+              ) : (
+                <span>Beleginhalt</span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xs text-gray-500">
+              {!id
+                ? 'Erst nach dem Speichern verfügbar.'
+                : beleginhaltDraft
+                  ? `Gespeichert ${new Date(beleginhaltDraft.updated_at).toLocaleString('de-DE')}${beleginhaltDraft.updated_by_name ? ` · ${beleginhaltDraft.updated_by_name}` : ''}`
+                  : 'Noch kein Beleginhalt gespeichert. Positionen, Betreff und Klauseln für Angebot/Rechnung erfassen.'}
+            </p>
+          </CardContent>
+        </Card>
+        )}
+
         {/* Dokumente & Verträge */}
         <Card>
           <CardHeader>
@@ -959,61 +1036,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               </div>
             )}
 
-            {/* Beleg erstellen */}
-            {id && (
-              <div className="pt-2 border-t">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 w-full justify-center"
-                  onClick={() => {
-                    const selectedUnit = units.find(u => u.id === form.unit_id)
-                    const adults = parseInt(form.adults_count) || 0
-                    const children = parseInt(form.children_count) || 0
-                    const persons = adults + children
-                    const dateFrom = form.date_from ? new Date(form.date_from) : null
-                    const dateTo = form.date_to ? new Date(form.date_to) : null
-                    const nights = dateFrom && dateTo
-                      ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
-                      : 1
-                    const quantity = persons > 0 ? nights * persons : nights
-                    const initialItems = selectedUnit?.article_id ? [{
-                      article_id: selectedUnit.article_id,
-                      unit_name: selectedUnit.name ?? undefined,
-                      unit_short_code: selectedUnit.short_code ?? undefined,
-                      unit_area_name: (selectedUnit as any).area?.name ?? undefined,
-                      unit_location: selectedUnit.location ?? undefined,
-                      quantity,
-                    }] : []
-                    navigate('/documents/new', {
-                      state: {
-                        usage_id: id,
-                        contact_id: form.contact_id || undefined,
-                        service_from: form.date_from || undefined,
-                        service_to: form.date_to || undefined,
-                        subject_line2: (() => {
-                          const name = (selectedUnit?.name ?? '').trim()
-                          if (!name) return undefined
-                          const de = (iso: string) => {
-                            const [y, m, d] = iso.split('-')
-                            return `${d}.${m}.${y}`
-                          }
-                          if (!form.date_from) return name
-                          if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
-                          return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
-                        })(),
-                        initial_items: initialItems,
-                        returnTo: id ? `/properties/usages/${id}/edit` : undefined,
-                      }
-                    })
-                  }}
-                >
-                  <Receipt className="h-4 w-4" />
-                  Beleg erstellen
-                </Button>
-              </div>
-            )}
-
+            
             {/* Verknüpfte Belege */}
             {linkedDocs.length > 0 && (
               <div className="pt-2 border-t">

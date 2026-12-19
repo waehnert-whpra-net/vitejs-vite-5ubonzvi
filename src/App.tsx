@@ -118,8 +118,10 @@ function AppRoutes() {
           <Route path="properties/usages" element={<UsageList />} />
           <Route path="properties/usages/new" element={<UsageForm />} />
           <Route path="properties/usages/:id/edit" element={<UsageForm />} />
+          <Route path="properties/usages/:ownerId/beleginhalt" element={<DocumentForm draftKind="usage" />} />
           <Route path="properties/group-usages/new" element={<GroupUsageForm />} />
           <Route path="properties/group-usages/:id/edit" element={<GroupUsageForm />} />
+          <Route path="properties/group-usages/:ownerId/beleginhalt" element={<DocumentForm draftKind="group" />} />
           <Route path="calendar" element={<CalendarView />} />
           <Route path="todo" element={<TodoTasksPage />} />
           <Route path="todo/times" element={<TodoTimesPage />} />
