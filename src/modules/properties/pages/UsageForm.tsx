@@ -421,23 +421,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   // Beleginhalt öffnen (Vorbelegung gilt nur, wenn noch kein Entwurf gespeichert ist)
   const openBeleginhalt = () => {
                     const selectedUnit = units.find(u => u.id === form.unit_id)
-                    const adults = parseInt(form.adults_count) || 0
-                    const children = parseInt(form.children_count) || 0
-                    const persons = adults + children
-                    const dateFrom = form.date_from ? new Date(form.date_from) : null
-                    const dateTo = form.date_to ? new Date(form.date_to) : null
-                    const nights = dateFrom && dateTo
-                      ? Math.max(1, Math.round((dateTo.getTime() - dateFrom.getTime()) / 86400000))
-                      : 1
-                    const quantity = persons > 0 ? nights * persons : nights
-                    const initialItems = selectedUnit?.article_id ? [{
-                      article_id: selectedUnit.article_id,
-                      unit_name: selectedUnit.name ?? undefined,
-                      unit_short_code: selectedUnit.short_code ?? undefined,
-                      unit_area_name: (selectedUnit as any).area?.name ?? undefined,
-                      unit_location: selectedUnit.location ?? undefined,
-                      quantity,
-                    }] : []
                     navigate(`/properties/usages/${id}/beleginhalt`, {
                       state: {
                         usage_id: id,
@@ -455,7 +438,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                           if (!form.date_to || form.date_to === form.date_from) return `${name} am ${de(form.date_from)}`
                           return `${name} vom ${de(form.date_from)} - ${de(form.date_to)}`
                         })(),
-                        initial_items: initialItems,
                         returnTo: id ? `/properties/usages/${id}/edit` : undefined,
                       }
                     })

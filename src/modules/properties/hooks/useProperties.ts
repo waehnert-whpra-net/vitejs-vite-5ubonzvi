@@ -320,7 +320,7 @@ export function usePropertyUsage(id: string) {
         .from('property_usages')
         .select(`
           *,
-          unit:property_units(id, name, short_code, location, color, area:property_areas(id, name)),
+          unit:property_units(id, name, short_code, location, color, article_id, area:property_areas(id, name)),
           contact:contacts!contact_id(id, first_name, last_name, company_name, is_company),
           responsible_contact:contacts!responsible_contact_id(id, first_name, last_name)
         `)

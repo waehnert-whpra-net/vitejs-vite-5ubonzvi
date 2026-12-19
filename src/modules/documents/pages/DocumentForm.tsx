@@ -265,6 +265,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
   const [error, setError] = useState<string | null>(null)
   const [creatingPdf, setCreatingPdf] = useState(false)
   const [pdfError, setPdfError] = useState<string | null>(null)
+  const [itemsInfo, setItemsInfo] = useState<string | null>(null)
 
   // Daten beim Bearbeiten laden
   useEffect(() => {
@@ -321,8 +322,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
   const hasAppliedInitialArticles = useRef(false)
   useEffect(() => {
     const initItems = prefill?.initial_items
-    if (!initItems?.length || articles.length === 0 || isEdit || hasAppliedInitialArticles.current) return
-    if (isDraft && (draftLoading || draft)) return
+    if (!initItems?.length || articles.length === 0 || isEdit || isDraft || hasAppliedInitialArticles.current) return
     hasAppliedInitialArticles.current = true
     const initialItems = initItems
       .map(({ article_id, quantity: itemQty, ...unitCtx }) => {
@@ -346,7 +346,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
         if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
       }).catch(() => {/* silent – Klauseln sind optional */})
     }
-  }, [articles, draftLoading])
+  }, [articles])
 
   // Ersten Dokumenttyp vorwählen
   useEffect(() => {
@@ -580,6 +580,70 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
     } finally {
       setSaving(false)
     }
+  }
+
+  // Beleginhalt: Artikel der Einheit(en) der Nutzung / des Events als Positionen übernehmen
+  const applyItemsFromUsages = () => {
+    setItemsInfo(null)
+    const lg = linkedGroupUsage as any
+    const lu = linkedUsage as any
+    const sources: Array<{ unit: any; persons: number; from?: string | null; to?: string | null }> = []
+    if (draftKind === 'group' && lg) {
+      for (const u of lg.usages ?? []) {
+        sources.push({
+          unit: u.unit,
+          persons: (u.adults_count ?? 0) + (u.children_count ?? 0) + (u.extra_beds_count ?? 0),
+          from: u.date_from ?? lg.date_from,
+          to: u.date_to ?? lg.date_to,
+        })
+      }
+    } else if (lu) {
+      sources.push({ unit: lu.unit, persons: (lu.adults_count ?? 0) + (lu.children_count ?? 0), from: lu.date_from, to: lu.date_to })
+    }
+    if (sources.length === 0) { setItemsInfo('Die Nutzungsdaten sind noch nicht geladen.'); return }
+
+    const period = serviceFrom
+      ? formatPeriodText(serviceFrom, serviceTo)
+      : draftKind === 'group' ? formatPeriodText(lg?.date_from, lg?.date_to) : formatPeriodText(lu?.date_from, lu?.date_to)
+
+    const newItems: ItemDraft[] = []
+    const articleIds: string[] = []
+    for (const src of sources) {
+      const unit = src.unit
+      const a = unit?.article_id ? articles.find(x => x.id === unit.article_id) : undefined
+      if (!a) continue
+      const d1 = src.from ? new Date(src.from) : null
+      const d2 = src.to ? new Date(src.to) : null
+      const nights = d1 && d2 ? Math.max(1, Math.round((d2.getTime() - d1.getTime()) / 86400000)) : 1
+      const quantity = src.persons > 0 ? nights * src.persons : nights
+      const gross = a.gross_price ?? (a.net_price != null ? netToGross(a.net_price, a.vat_rate) : 0)
+      newItems.push(newItem({
+        description: substitutePlaceholders(a.name, {
+          unit_name: unit.name ?? undefined,
+          unit_short_code: unit.short_code ?? undefined,
+          unit_area_name: unit.area?.name ?? undefined,
+          unit_location: unit.location ?? undefined,
+          period,
+        }),
+        quantity: quantity.toString(),
+        gross_unit_price: gross.toFixed(2),
+        vat_rate: a.vat_rate.toString(),
+        article_id: a.id,
+      }))
+      articleIds.push(a.id)
+    }
+    if (newItems.length === 0) {
+      setItemsInfo('Den Einheiten der Nutzung ist kein Artikel zugeordnet.')
+      return
+    }
+    // Identische Positionen nicht doppelt anlegen; leere Platzhalter-Zeilen ersetzen
+    const existingItems = items.filter(it => it.description.trim() || it.gross_unit_price)
+    const fresh = newItems.filter(n => !existingItems.some(e => e.description === n.description && e.article_id === n.article_id))
+    if (fresh.length === 0) { setItemsInfo('Alle Positionen aus den Nutzungen sind bereits vorhanden.'); return }
+    setItems([...existingItems, ...fresh])
+    fetchKlauselIdsForArticles(articleIds).then(ids => {
+      if (ids.length > 0) setSelectedKlauselIds(prev => new Set([...prev, ...ids]))
+    }).catch(() => {/* silent – Klauseln sind optional */})
   }
 
   const handleDelete = async () => {
@@ -914,6 +978,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
       </div>
 
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-md text-sm">{error}</div>}
+      {itemsInfo && <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-md text-sm">{itemsInfo}</div>}
       {pdfError && <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-md text-sm">{pdfError}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -987,10 +1052,18 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
               <CardTitle className="text-base flex items-center justify-between">
                 Positionen
                 {!isFinalized && (
-                  <Button size="sm" variant="outline" className="gap-1 h-7 text-xs"
-                    onClick={() => setItems(p => [...p, newItem()])}>
-                    <Plus className="h-3.5 w-3.5" /> Position
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {isDraft && (
+                      <Button size="sm" variant="outline" className="gap-1 h-7 text-xs"
+                        onClick={applyItemsFromUsages}>
+                        <Package className="h-3.5 w-3.5" /> Positionen aus Nutzung(en) übernehmen
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" className="gap-1 h-7 text-xs"
+                      onClick={() => setItems(p => [...p, newItem()])}>
+                      <Plus className="h-3.5 w-3.5" /> Position
+                    </Button>
+                  </div>
                 )}
               </CardTitle>
             </CardHeader>
