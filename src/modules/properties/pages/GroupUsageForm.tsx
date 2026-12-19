@@ -722,9 +722,6 @@ export default function GroupUsageForm() {
             </CardContent>
           </Card>
 
-          {/* Übergabe + Rückgabe */}
-          <HandoverReturnCards values={form as any} onChange={(f, v) => setForm((p: any) => ({ ...p, [f]: v }))} />
-
           {/* Dokumente / SharePoint */}
           <Card>
             <CardHeader>
@@ -888,6 +885,9 @@ export default function GroupUsageForm() {
               )}
             </CardContent>
           </Card>
+
+          {/* Übergabe + Rückgabe */}
+          <HandoverReturnCards values={form as any} onChange={(f, v) => setForm((p: any) => ({ ...p, [f]: v }))} />
         </div> {/* end left column */}
 
         {/* Rechte Spalte: Höhe = linke Spalte via ResizeObserver; innere Liste scrollt */}

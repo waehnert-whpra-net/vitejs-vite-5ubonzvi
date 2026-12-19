@@ -880,9 +880,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
           </CardContent>
         </Card>
 
-        {/* Übergabe + Rückgabe */}
-        <HandoverReturnCards singleRow values={form} onChange={(f, v) => set(f, v)} />
-
         {/* Dokumente & Verträge */}
         <Card>
           <CardHeader>
@@ -1051,6 +1048,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
             )}
           </CardContent>
         </Card>
+
+        {/* Übergabe + Rückgabe */}
+        <HandoverReturnCards singleRow values={form} onChange={(f, v) => set(f, v)} />
 
         </fieldset>
 
