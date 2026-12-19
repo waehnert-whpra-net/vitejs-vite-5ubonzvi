@@ -3,7 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useDocument, useDocumentTypes, useArticles,
   useCreateDocument, useUpdateDocument, useSaveDocumentItems,
-  useDuplicateDocument, useDeleteDocument, calcVatSummary, grossToNet, netToGross,
+  useDuplicateDocument, useDeleteDocument, useDocumentsByUsage, useDocumentsByGroupUsage, calcVatSummary, grossToNet, netToGross,
   type DocumentItem,
 } from '@/modules/documents/hooks/useDocuments'
 import {
@@ -241,6 +241,9 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
   const canWriteDraft = useCanWrite()
   const { data: draft, isLoading: draftLoading } = useDocumentDraft(draftKind ?? 'usage', isDraft ? ownerId : undefined)
   const saveDraft = useSaveDocumentDraft()
+  const { data: usageDocs = [] } = useDocumentsByUsage(draftKind === 'usage' ? ownerId ?? '' : '')
+  const { data: groupDocs = [] } = useDocumentsByGroupUsage(draftKind === 'group' ? ownerId ?? null : null)
+  const draftDocs = draftKind === 'group' ? groupDocs : usageDocs
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
 
   // ─── Formularstate ──────────────────────────────────────────────────────────
@@ -1364,6 +1367,45 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
               )}
             </CardContent>
           </Card>
+
+          {/* Bereits erstellte Belege (nur im Beleginhalt) */}
+          {isDraft && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Erstellte Belege</CardTitle></CardHeader>
+              <CardContent>
+                {draftDocs.length === 0 ? (
+                  <div className="text-sm text-gray-400">Noch kein Beleg erstellt</div>
+                ) : (
+                  <ul className="space-y-1">
+                    {draftDocs.map((doc: any) => (
+                      <li key={doc.id}>
+                        <a
+                          href={`/documents/${doc.id}/edit`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 text-sm text-blue-700 hover:underline hover:text-blue-900 group"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-blue-400 group-hover:text-blue-600" />
+                          <span>
+                            {doc.document_type?.name ?? 'Beleg'}
+                            {' '}
+                            <span className="font-mono">{doc.document_number}</span>
+                            {' '}
+                            <span className="text-gray-500">
+                              vom {new Date(doc.date).toLocaleDateString('de-DE')}
+                            </span>
+                            {doc.created_by_name && (
+                              <span className="text-gray-400 text-xs ml-1">· {doc.created_by_name}</span>
+                            )}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Nutzungsverknüpfung */}
           {!isDraft && <Card>
