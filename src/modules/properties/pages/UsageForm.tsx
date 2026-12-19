@@ -783,12 +783,11 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               disabled={isReadOnly}
             />
 
-            <div className="pt-1">
-              <ToggleButton field="is_unlimited" label="Unbefristet" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              <div className="h-10 flex items-center">
+                <ToggleButton field="is_unlimited" label="Unbefristet" />
+              </div>
+              <div className="flex-1 min-w-[160px]">
                 <Label>Zeitraum</Label>
                 <Select value={form.rental_period} onValueChange={v => set('rental_period', v)}>
                   <SelectTrigger className="mt-1">
@@ -801,7 +800,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                   </SelectContent>
                 </Select>
               </div>
-              <div>
+              <div className="flex-1 min-w-[140px]">
                 <Label>Miete IST (€)</Label>
                 <Input className="mt-1" type="number" placeholder="z.B. 350"
                   value={form.rent_actual} onChange={e => set('rent_actual', e.target.value)} />
@@ -851,41 +850,38 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                 }}
               />
             )}
+
+            {/* Notizen */}
+            <div>
+              <Label>Notizen</Label>
+              <textarea
+                className="mt-1 w-full min-h-20 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                placeholder="Interne Notizen zur Nutzung..."
+                value={form.notes}
+                onChange={e => set('notes', e.target.value)}
+              />
+            </div>
+
+            {/* Kalender: Anzeige + Notizen im Kalender nebeneinander */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              <div className="h-10 flex items-center">
+                <ToggleButton field="show_in_calendar" label="Im Kalender anzeigen" />
+              </div>
+              <div>
+                <Label>Notizen im Kalender</Label>
+                <textarea
+                  className="mt-1 w-full min-h-10 p-2 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder="Wird im Kalender angezeigt..."
+                  value={form.calendar_comment}
+                  onChange={e => set('calendar_comment', e.target.value)}
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
 
         {/* Übergabe + Rückgabe */}
         <HandoverReturnCards singleRow values={form} onChange={(f, v) => set(f, v)} />
-
-        {/* Kalender */}
-<Card>
-  <CardHeader><CardTitle className="text-lg">Kalender</CardTitle></CardHeader>
-  <CardContent className="space-y-4">
-    <ToggleButton field="show_in_calendar" label="Im Kalender anzeigen" />
-    <div>
-      <Label>Kommentar im Kalender</Label>
-      <textarea
-        className="mt-1 w-full min-h-16 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        placeholder="Wird im Kalender angezeigt..."
-        value={form.calendar_comment}
-        onChange={e => set('calendar_comment', e.target.value)}
-      />
-    </div>
-  </CardContent>
-</Card>
-
-{/* Notizen */}
-<Card>
-  <CardHeader><CardTitle className="text-lg">Bemerkungen</CardTitle></CardHeader>
-  <CardContent>
-    <textarea
-      className="w-full min-h-24 p-3 rounded-md border border-input bg-background text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      placeholder="Interne Bemerkungen zur Nutzung..."
-      value={form.notes}
-      onChange={e => set('notes', e.target.value)}
-    />
-  </CardContent>
-</Card>
 
         {/* Dokumente & Verträge */}
         <Card>
