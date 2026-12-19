@@ -553,6 +553,43 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               </div>
             </div>
 
+            {/* Personen / Nutzer – nur wenn die Einheit Betten bzw. Nutzerplätze hat */}
+            {form.unit_id && (unitHasBeds || unitHasUsers) && (
+              unitHasUsers ? (
+                /* Raumeinheit (z. B. Sauna): nur Nutzeranzahl */
+                <div className="max-w-xs">
+                  <Label>
+                    Anzahl Nutzer
+                    {unitMaxUsers > 0 && (
+                      <span className="text-gray-400 font-normal ml-1">(max. {unitMaxUsers})</span>
+                    )}
+                  </Label>
+                  <Input
+                    className="mt-1"
+                    type="number"
+                    min="0"
+                    max={unitMaxUsers > 0 ? unitMaxUsers : undefined}
+                    value={form.adults_count}
+                    onChange={e => set('adults_count', e.target.value)}
+                  />
+                </div>
+              ) : (
+                /* Betten-Einheit: Erwachsene + Kinder */
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Erwachsene (14–90)</Label>
+                    <Input className="mt-1" type="number" min="0"
+                      value={form.adults_count} onChange={e => set('adults_count', e.target.value)} />
+                  </div>
+                  <div>
+                    <Label>Kinder (4–13)</Label>
+                    <Input className="mt-1" type="number" min="0"
+                      value={form.children_count} onChange={e => set('children_count', e.target.value)} />
+                  </div>
+                </div>
+              )
+            )}
+
             {/* Nutzer/Kontakt */}
             <div>
               <div className="flex items-center justify-between">
@@ -813,49 +850,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                   if (from && to) setShowDatePicker(false)
                 }}
               />
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Personen */}
-        <Card>
-          <CardHeader><CardTitle className="text-lg">Personen</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            {unitHasUsers ? (
-              /* Raumeinheit (z. B. Sauna): nur Nutzeranzahl */
-              <div className="max-w-xs">
-                <Label>
-                  Anzahl Nutzer
-                  {unitMaxUsers > 0 && (
-                    <span className="text-gray-400 font-normal ml-1">(max. {unitMaxUsers})</span>
-                  )}
-                </Label>
-                <Input
-                  className="mt-1"
-                  type="number"
-                  min="0"
-                  max={unitMaxUsers > 0 ? unitMaxUsers : undefined}
-                  value={form.adults_count}
-                  onChange={e => set('adults_count', e.target.value)}
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  Diese Einheit wird nach Nutzerzahl (nicht Betten) abgerechnet.
-                </p>
-              </div>
-            ) : (
-              /* Betten-Einheit: Erwachsene + Kinder */
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Erwachsene (14–90)</Label>
-                  <Input className="mt-1" type="number" min="0"
-                    value={form.adults_count} onChange={e => set('adults_count', e.target.value)} />
-                </div>
-                <div>
-                  <Label>Kinder (4–13)</Label>
-                  <Input className="mt-1" type="number" min="0"
-                    value={form.children_count} onChange={e => set('children_count', e.target.value)} />
-                </div>
-              </div>
             )}
           </CardContent>
         </Card>
