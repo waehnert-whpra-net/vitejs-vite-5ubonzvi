@@ -130,7 +130,7 @@ export default function UsageList() {
       contactName?.toLowerCase().includes(search.toLowerCase()) ||
       u.unit?.name?.toLowerCase().includes(search.toLowerCase()) ||
       u.unit?.short_code?.toLowerCase().includes(search.toLowerCase()) ||
-      u.notes?.toLowerCase().includes(search.toLowerCase())
+      u.calendar_comment?.toLowerCase().includes(search.toLowerCase())
     )
     if (!matchesSearch) return false
     if (hideUnlimited && u.is_unlimited) return false
@@ -216,7 +216,7 @@ export default function UsageList() {
       if (!isSaunaUnit) continue
       const matchesSearch = !search || (
         (usage.unit?.name?.toLowerCase().includes(search.toLowerCase())) ||
-        (usage.notes?.toLowerCase().includes(search.toLowerCase()))
+        (usage.calendar_comment?.toLowerCase().includes(search.toLowerCase()))
       )
       if (!matchesSearch) continue
       if (filter === 'current' && getUsageState(usage) !== 'current') continue
@@ -592,9 +592,9 @@ export default function UsageList() {
                             {usageResponsibleName}
                           </span>
                         )}
-                        {usage.notes && (
-                          <span className="truncate text-gray-400 italic" title={usage.notes}>
-                            · {usage.notes}
+                        {usage.calendar_comment && (
+                          <span className="truncate text-gray-400 italic" title={usage.calendar_comment}>
+                            · {usage.calendar_comment}
                           </span>
                         )}
                       </div>

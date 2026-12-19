@@ -105,6 +105,7 @@ export default function GroupUsageForm() {
   )
   // Kalender-Picker aufgeklappt? Startet offen; klappt sich nach Auswahl zusammen
   const [showDatePicker, setShowDatePicker] = useState(true)
+  const [justSaved, setJustSaved] = useState(false)
 
   // Ausgewählte Einheiten: Map unitId → { adults, children, extraBeds }
   const [unitPersons, setUnitPersons] = useState<Map<string, UnitPersons>>(() =>
@@ -450,7 +451,12 @@ export default function GroupUsageForm() {
         }
       }
 
-      navigate('/properties/usages')
+      // Auf der Seite bleiben; neues Event wird direkt im Bearbeiten-Modus weitergeführt
+      if (!isEdit && groupId) {
+        navigate(`/properties/group-usages/${groupId}/edit`, { replace: true })
+      }
+      setJustSaved(true)
+      setTimeout(() => setJustSaved(false), 3000)
     } finally {
       setSaving(false)
     }
@@ -584,20 +590,6 @@ export default function GroupUsageForm() {
           <Card>
             <CardHeader><CardTitle className="text-base">Event-Informationen</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              {/* Angebots-Validität + fest gebucht */}
-              <AngebotValidityGauge
-                lastAngebotDate={lastAngebotDate}
-                isFirmlyBooked={form.is_firmly_booked ?? false}
-                onToggleFirmlyBooked={val => {
-                  setForm((f: any) => ({ ...f, is_firmly_booked: val }))
-                  // Sofort in DB speichern ohne manuelles Klicken auf "Speichern"
-                  if (isEdit && id) {
-                    saveGroup.mutate({ id, is_firmly_booked: val } as any)
-                  }
-                }}
-                disabled={isReadOnly}
-              />
-
               {/* Verantwortlicher */}
               <div>
                 <Label className="flex items-center gap-1.5">
@@ -790,7 +782,20 @@ export default function GroupUsageForm() {
                 )}
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              {/* Angebots-Validität + fest gebucht */}
+              <AngebotValidityGauge
+                lastAngebotDate={lastAngebotDate}
+                isFirmlyBooked={form.is_firmly_booked ?? false}
+                onToggleFirmlyBooked={val => {
+                  setForm((f: any) => ({ ...f, is_firmly_booked: val }))
+                  // Sofort in DB speichern ohne manuelles Klicken auf "Speichern"
+                  if (isEdit && id) {
+                    saveGroup.mutate({ id, is_firmly_booked: val } as any)
+                  }
+                }}
+                disabled={isReadOnly}
+              />
               <p className="text-xs text-gray-500">
                 {!id
                   ? 'Erst nach dem Speichern verfügbar.'
@@ -1228,8 +1233,9 @@ export default function GroupUsageForm() {
               Keine Schreibberechtigung
             </span>
           )}
+          {justSaved && <span className="text-sm text-green-600">✓ Gespeichert</span>}
           <Button variant="outline" onClick={() => navigate('/properties/usages')}>
-            {isReadOnly ? 'Schließen' : 'Abbrechen'}
+            {isReadOnly ? 'Schließen' : 'Zurück zur Übersicht'}
           </Button>
           {!isReadOnly && (
             <Button

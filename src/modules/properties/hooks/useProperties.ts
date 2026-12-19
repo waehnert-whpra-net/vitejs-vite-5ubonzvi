@@ -343,15 +343,20 @@ export function useSavePropertyUsage() {
         const { error } = await supabase
           .from('property_usages').update({ ...data, updated_by_name: userName, updated_at: new Date().toISOString() }).eq('id', data.id)
         if (error) throw error
+        return data.id as string
       } else {
         const { data: { user } } = await supabase.auth.getUser()
+        // ID clientseitig erzeugen, damit sie ohne SELECT nach dem INSERT bekannt ist
+        const newId = crypto.randomUUID()
         const { error } = await supabase.from('property_usages').insert({
           ...data,
+          id: newId,
           created_by_name: userName,
           updated_by_name: userName,
           created_by_user_id: user?.id ?? null,
         })
         if (error) throw error
+        return newId
       }
     },
     onSuccess: (_data, variables) => {

@@ -83,6 +83,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const [editingLink, setEditingLink] = useState(false)
   // Kalender nach der Auswahl einklappen (wie beim Gastro-Event); Klick auf die Zeile öffnet ihn wieder
   const [showDatePicker, setShowDatePicker] = useState(true)
+  const [justSaved, setJustSaved] = useState(false)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [folderError, setFolderError] = useState<string | null>(null)
 
@@ -376,7 +377,7 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
     setSaving(true)
     setError(null)
     try {
-      await saveUsage.mutateAsync({
+      const savedId = await saveUsage.mutateAsync({
         ...(isEdit ? { id } : {}),
         unit_id: form.unit_id || null,
         contact_id: form.contact_id || null,
@@ -404,7 +405,12 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         link_label: normalizeUrl(form.link_url) ? (form.link_label.trim() || null) : null,
         responsible_contact_id: isSaunameister ? (myContact?.id ?? null) : (form.responsible_contact_id || null),
       })
-      navigate(returnTo ?? '/properties/usages')
+      // Auf der Seite bleiben; neue Nutzung wird direkt im Bearbeiten-Modus weitergeführt
+      if (!isEdit && savedId) {
+        navigate(`/properties/usages/${savedId}/edit`, { replace: true, state: location.state })
+      }
+      setJustSaved(true)
+      setTimeout(() => setJustSaved(false), 3000)
     } catch (err: any) {
       setError(err.message ?? 'Fehler beim Speichern')
     } finally {
@@ -817,17 +823,6 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
         <Card>
           <CardHeader><CardTitle className="text-lg">Zeitraum & Konditionen</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {/* Angebots-Validität + fest gebucht */}
-            <AngebotValidityGauge
-              lastAngebotDate={lastAngebotDate}
-              isFirmlyBooked={form.is_firmly_booked}
-              onToggleFirmlyBooked={val => {
-                set('is_firmly_booked', val)
-                if (isEdit) saveUsage.mutate({ id, is_firmly_booked: val })
-              }}
-              disabled={isReadOnly}
-            />
-
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               <div className="h-10 flex items-center">
                 <ToggleButton field="is_unlimited" label="Unbefristet" />
@@ -945,7 +940,17 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               )}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
+            {/* Angebots-Validität + fest gebucht */}
+            <AngebotValidityGauge
+              lastAngebotDate={lastAngebotDate}
+              isFirmlyBooked={form.is_firmly_booked}
+              onToggleFirmlyBooked={val => {
+                set('is_firmly_booked', val)
+                if (isEdit) saveUsage.mutate({ id, is_firmly_booked: val })
+              }}
+              disabled={isReadOnly}
+            />
             <p className="text-xs text-gray-500">
               {!id
                 ? 'Erst nach dem Speichern verfügbar.'
@@ -1086,8 +1091,9 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
                 {isSaunaReadOnly ? 'Nur lesen' : 'Keine Schreibberechtigung'}
               </span>
             )}
+            {justSaved && <span className="text-sm text-green-600">✓ Gespeichert</span>}
             <Button variant="outline" onClick={() => navigate(returnTo ?? '/properties/usages')}>
-              {(isReadOnly || isSaunaReadOnly) ? 'Schließen' : 'Abbrechen'}
+              {(isReadOnly || isSaunaReadOnly) ? 'Schließen' : 'Zurück zur Übersicht'}
             </Button>
             {!isReadOnly && !isSaunaReadOnly && (
               <Button onClick={handleSave} disabled={saving} className="gap-2">
