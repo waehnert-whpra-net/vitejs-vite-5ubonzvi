@@ -319,7 +319,9 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
     }
   }, [docKlauselLoaded, documentKlauseln.length])
 
-  const isFinalized = existing?.is_finalized ?? false
+  // Angebote werden nie festgeschrieben (jederzeit änderbar); nur Rechnungen u. a. sind nach dem PDF gesperrt
+  const isAngebotDoc = (existing?.document_type?.name ?? '').toLowerCase().includes('angebot')
+  const isFinalized = (existing?.is_finalized ?? false) && !isAngebotDoc
 
   // Artikel aus Einheit(en) vorbelegen (einmalig, wenn Artikeldaten geladen sind)
   const hasAppliedInitialArticles = useRef(false)
@@ -505,6 +507,13 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
   }
 
   // ─── Beleginhalt (Entwurf) ──────────────────────────────────────────────────
+  // Zurück-Ziel eines Belegs: bei verknüpfter Nutzung / Event → deren Beleginhalt
+  const docBackUrl = usageId
+    ? `/properties/usages/${usageId}/beleginhalt`
+    : groupUsageId
+      ? `/properties/group-usages/${groupUsageId}/beleginhalt`
+      : (prefill?.returnTo ?? '/documents')
+
   const draftBackUrl = prefill?.returnTo
     ?? (draftKind === 'group' ? `/properties/group-usages/${ownerId}/edit` : `/properties/usages/${ownerId}/edit`)
 
@@ -653,7 +662,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
     if (!id) return
     if (!confirm('Beleg wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.')) return
     await deleteDoc.mutateAsync(id)
-    navigate('/documents')
+    navigate(docBackUrl)
   }
 
   // ─── Summen ─────────────────────────────────────────────────────────────────
@@ -755,6 +764,8 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
   // ─── PDF erstellen ──────────────────────────────────────────────────────────
   const handleCreatePdf = async () => {
     if (!id) return
+    // Noch offene Änderungen zuerst speichern, damit sie im PDF landen
+    if (!isFinalized) await handleSave()
     setCreatingPdf(true); setPdfError(null)
 
     // Beleg direkt aus der DB laden (nicht auf React Query Cache angewiesen)
@@ -856,7 +867,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
       // ── 4. Dokument als finalisiert markieren ──
       await updateDoc.mutateAsync({
         id,
-        is_finalized: true,
+        is_finalized: !(freshDoc as any).document_type?.name?.toLowerCase().includes('angebot'),
         pdf_path: json.webUrl ?? json.downloadUrl ?? null,
         pdf_created_at: new Date().toISOString(),
       })
@@ -900,7 +911,7 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
     <div className="p-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate(isDraft ? draftBackUrl : (prefill?.returnTo ?? '/documents'))}>
+        <Button variant="ghost" size="icon" onClick={() => navigate(isDraft ? draftBackUrl : docBackUrl)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
@@ -966,9 +977,11 @@ export default function DocumentForm({ draftKind }: { draftKind?: DraftKind } = 
             >
               {creatingPdf
                 ? <><Loader2 className="h-4 w-4 animate-spin" /> PDF wird erstellt…</>
-                : isFinalized
+                : isFinalized || (isAngebotDoc && existing?.pdf_path)
                   ? <><FileText className="h-4 w-4" /> PDF neu erstellen</>
-                  : <><FileText className="h-4 w-4" /> PDF erstellen & abschließen</>}
+                  : isAngebotDoc
+                    ? <><FileText className="h-4 w-4" /> PDF erstellen</>
+                    : <><FileText className="h-4 w-4" /> PDF erstellen & abschließen</>}
             </Button>
           )}
           {!isFinalized && !isDraft && (

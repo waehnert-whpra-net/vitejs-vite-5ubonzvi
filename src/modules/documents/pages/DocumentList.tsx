@@ -12,6 +12,9 @@ function fmtDate(iso: string | null | undefined) {
   return new Date(iso).toLocaleDateString('de-DE')
 }
 
+// Angebote sind nie festgeschrieben (jederzeit änderbar)
+const isAngebot = (doc: any) => (doc.document_type?.name ?? '').toLowerCase().includes('angebot')
+
 export default function DocumentList() {
   const navigate = useNavigate()
   const { data: documents = [], isLoading, error: docsError } = useDocuments()
@@ -126,7 +129,7 @@ export default function DocumentList() {
                         {doc.subject_line2 || (doc.service_from ? `${fmtDate(doc.service_from)}–${fmtDate(doc.service_to)}` : '–')}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        {doc.is_finalized ? (
+                        {doc.is_finalized && !isAngebot(doc) ? (
                           doc.pdf_path ? (
                             <a href={doc.pdf_path} target="_blank" rel="noopener noreferrer">
                               <Badge className="bg-gray-100 text-gray-600 border border-gray-200 gap-1 text-xs cursor-pointer hover:bg-gray-200 hover:text-gray-800 transition-colors">
@@ -138,6 +141,12 @@ export default function DocumentList() {
                               <Lock className="h-2.5 w-2.5" /> PDF
                             </Badge>
                           )
+                        ) : isAngebot(doc) && doc.pdf_path ? (
+                          <a href={doc.pdf_path} target="_blank" rel="noopener noreferrer">
+                            <Badge className="bg-blue-50 text-blue-700 border border-blue-200 gap-1 text-xs cursor-pointer hover:bg-blue-100 transition-colors">
+                              PDF
+                            </Badge>
+                          </a>
                         ) : (
                           <Badge className="bg-amber-50 text-amber-700 border border-amber-200 text-xs">Entwurf</Badge>
                         )}
@@ -148,7 +157,7 @@ export default function DocumentList() {
                             onClick={() => navigate(`/documents/${doc.id}/edit`)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          {!doc.is_finalized && (
+                          {(!doc.is_finalized || isAngebot(doc)) && (
                             confirmDelete === doc.id ? (
                               <div className="flex gap-1">
                                 <Button variant="destructive" size="sm" className="h-7 text-xs"
