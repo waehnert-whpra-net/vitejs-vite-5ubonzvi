@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ArrowLeft, Save, Search, UserPlus, UserCog, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X } from 'lucide-react'
+import { ArrowLeft, Save, Search, UserPlus, UserCog, Link2, ExternalLink, Pencil, FolderOpen, FolderPlus, Loader2, Receipt, FileText, X, CalendarDays } from 'lucide-react'
 import { useDocumentsByUsage } from '@/modules/documents/hooks/useDocuments'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { supabase } from '@/lib/supabase'
@@ -79,6 +79,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
   const [unitSearch, setUnitSearch] = useState('')
   const [onlyAvailableUnits, setOnlyAvailableUnits] = useState(false)
   const [editingLink, setEditingLink] = useState(false)
+  // Kalender nach der Auswahl einklappen (wie beim Gastro-Event); Klick auf die Zeile öffnet ihn wieder
+  const [showDatePicker, setShowDatePicker] = useState(true)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [folderError, setFolderError] = useState<string | null>(null)
 
@@ -196,7 +198,14 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
       link_label: existing.link_label ?? '',
       responsible_contact_id: (existing as any).responsible_contact_id ?? '',
     })
+    if (existing.date_from && existing.date_to) setShowDatePicker(false)
   }, [existing])
+
+  const formatDateDE = (s: string) => {
+    if (!s) return ''
+    const [y, m, d] = s.split('-')
+    return `${d}.${m}.${y}`
+  }
 
   const set = (field: string, value: string | boolean) =>
     setForm(prev => ({ ...prev, [field]: value }))
@@ -776,12 +785,35 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
               )}
             </div>
 
-            <DateRangePicker
-              dateFrom={form.date_from}
-              dateTo={form.date_to}
-              disabled={form.is_unlimited}
-              onChange={(from, to) => setForm(f => ({ ...f, date_from: from, date_to: to }))}
-            />
+            {!showDatePicker && form.date_from && form.date_to && !form.is_unlimited ? (
+              /* Kompakte Anzeige nach Auswahl (wie beim Gastro-Event) */
+              <div>
+                <Label>Nutzungszeitraum</Label>
+                <button
+                  type="button"
+                  onClick={() => setShowDatePicker(true)}
+                  className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-md border border-input bg-background text-sm hover:bg-gray-50 transition-colors text-left"
+                  title="Zeitraum ändern"
+                >
+                  <CalendarDays className="h-4 w-4 text-indigo-400 shrink-0" />
+                  <span className="flex-1 font-medium text-gray-800">
+                    {formatDateDE(form.date_from)} – {formatDateDE(form.date_to)}
+                  </span>
+                  <Pencil className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                </button>
+              </div>
+            ) : (
+              <DateRangePicker
+                dateFrom={form.date_from}
+                dateTo={form.date_to}
+                disabled={form.is_unlimited}
+                onChange={(from, to) => {
+                  setForm(f => ({ ...f, date_from: from, date_to: to }))
+                  // Automatisch einklappen sobald beide Daten gesetzt sind
+                  if (from && to) setShowDatePicker(false)
+                }}
+              />
+            )}
           </CardContent>
         </Card>
 
