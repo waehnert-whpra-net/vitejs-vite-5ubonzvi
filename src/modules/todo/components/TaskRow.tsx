@@ -52,7 +52,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
             {/* Zeile 1: Aufgabe (max. 20 Zeichen), Status, Ersteller, Bearbeiter */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
-                className={`font-semibold ${task.is_done ? 'text-gray-500 line-through' : 'text-gray-900'}`}
+                className={`font-semibold ${task.is_done ? 'text-gray-700' : 'text-gray-900'}`}
                 title={task.description}
               >
                 {shortText(task.description, 20)}
