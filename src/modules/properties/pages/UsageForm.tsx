@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import UsageChat from '@/components/UsageChat'
+import LinkedTodos from '@/modules/todo/components/LinkedTodos'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { usePropertyUsage, usePropertyUnits, usePropertyUsages, useSavePropertyUsage } from '@/modules/properties/hooks/useProperties'
 import { useContacts, useEmployeeContacts } from '@/hooks/useContacts'
@@ -499,8 +499,8 @@ const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Ta
 
       <div className="grid gap-6">
 
-        {/* Interner Chat – ganz oben (bewusst außerhalb des gesperrten Bereichs: eigene Rechteprüfung) */}
-        <UsageChat usageId={isEdit ? id : undefined} />
+        {/* ToDo – ganz oben (bewusst außerhalb des gesperrten Bereichs: eigene Rechteprüfung) */}
+        <LinkedTodos usageId={isEdit ? id : undefined} />
 
         {/* Lesemodus: alle Felder sperren (display: contents → Layout bleibt unverändert) */}
         <fieldset disabled={isReadOnly || isSaunaReadOnly} className="contents">

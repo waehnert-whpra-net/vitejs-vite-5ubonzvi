@@ -187,6 +187,41 @@ export function useTodoTasks() {
   })
 }
 
+export type LinkedTodo = {
+  id: string
+  description: string
+  is_done: boolean
+  hours_budget: number | null
+  created_by_name: string | null
+  created_at: string
+  assignees: { contact_id: string; contact: TodoContact | null }[]
+  entries: { hour_from: number; hour_to: number }[]
+}
+
+/** Alle (auch erledigte) Aufgaben, die mit einer Nutzung bzw. einem Gastro-Event verknüpft sind – nach Erstellungsdatum, neueste zuerst. */
+export function useLinkedTodos(target: { usageId?: string; groupId?: string }, enabled = true) {
+  const col = target.usageId ? 'usage_id' : 'group_usage_id'
+  const id = target.usageId ?? target.groupId
+  return useQuery({
+    queryKey: ['todo_tasks', 'linked', col, id],
+    enabled: enabled && !!id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('todo_tasks')
+        .select(`
+          id, description, is_done, hours_budget, created_by_name, created_at,
+          assignees:todo_task_assignees(contact_id, contact:contacts(id, first_name, last_name)),
+          entries:todo_time_entries(hour_from, hour_to)
+        `)
+        .eq('is_active', true)
+        .eq(col, id!)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return (data ?? []) as unknown as LinkedTodo[]
+    },
+  })
+}
+
 export function useTodoTimeEntries() {
   return useQuery({
     queryKey: ['todo_entries'],

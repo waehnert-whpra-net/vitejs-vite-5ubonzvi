@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import UsageChat from '@/components/UsageChat'
+import LinkedTodos from '@/modules/todo/components/LinkedTodos'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   useGroupUsage, useSaveGroupUsage, useSavePropertyUsage, useDeletePropertyUsage,
@@ -554,9 +554,9 @@ export default function GroupUsageForm() {
         </div>
       )}
 
-      {/* Interner Chat – ganz oben, vor den Event-Daten */}
+      {/* ToDo – ganz oben, vor den Event-Daten */}
       <div className="mb-6">
-        <UsageChat groupId={isEdit ? id : undefined} />
+        <LinkedTodos groupId={isEdit ? id : undefined} />
       </div>
 
       {/* Grid: linke Spalte bestimmt Zeilenhöhe; rechte Karte bekommt per ResizeObserver
