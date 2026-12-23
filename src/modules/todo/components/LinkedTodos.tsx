@@ -51,21 +51,31 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
   return (
     <Card>
       <CardHeader className="p-0">
-        <button
-          type="button"
-          onClick={() => setOpen(o => !o)}
-          className="flex w-full items-center gap-2 px-6 py-4 text-left"
-          aria-expanded={open}
-        >
-          {open ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
-          <ListChecks className="h-4 w-4 text-indigo-500" />
-          <CardTitle className="text-lg">ToDo</CardTitle>
-          {hasTarget && tasks.length > 0 && (
-            <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700" title="davon offen">
-              {tasks.length}{openCount !== tasks.length ? ` (${openCount} offen)` : ''}
-            </span>
+        <div className="flex items-center gap-2 pr-4">
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            className="flex flex-1 items-center gap-2 px-6 py-4 text-left"
+            aria-expanded={open}
+          >
+            {open ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+            <ListChecks className="h-4 w-4 text-indigo-500" />
+            <CardTitle className="text-lg">ToDo</CardTitle>
+            {hasTarget && tasks.length > 0 && (
+              <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700" title="davon offen">
+                {tasks.length}{openCount !== tasks.length ? ` (${openCount} offen)` : ''}
+              </span>
+            )}
+          </button>
+          {hasTarget && access.canWrite && !creating && (
+            <Button
+              type="button" size="sm" variant="outline" className="gap-1.5 shrink-0"
+              onClick={() => { setOpen(true); setEditingId(null); setCreating(true) }}
+            >
+              <Plus className="h-4 w-4" /> Neues ToDo erstellen
+            </Button>
           )}
-        </button>
+        </div>
       </CardHeader>
 
       {open && (
@@ -81,12 +91,6 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
           )}
           {hasTarget && !isLoading && !error && tasks.length === 0 && !creating && (
             <p className="text-sm text-gray-400">Keine verknüpften ToDo.</p>
-          )}
-
-          {hasTarget && access.canWrite && !creating && (
-            <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => { setEditingId(null); setCreating(true) }}>
-              <Plus className="h-4 w-4" /> Neues ToDo erstellen
-            </Button>
           )}
 
           {creating && access.canWrite && (
