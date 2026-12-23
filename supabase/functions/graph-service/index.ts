@@ -1,18 +1,115 @@
 // supabase/functions/graph-service/index.ts
 // Generischer Microsoft Graph API Service
-// Wiederverwendbar in anderen Projekten - keine FLOX-spezifische Logik
+//
+// Konfiguration: Super-Admin-Seite "SharePoint" in FLOX (Tabelle sharepoint_settings + Vault).
+// Fallback (solange dort nichts hinterlegt ist): Umgebungsvariablen GRAPH_TENANT_ID, GRAPH_CLIENT_ID,
+// GRAPH_CLIENT_SECRET, GRAPH_DRIVE_ID, GRAPH_SENDER_EMAIL.
+//
+// Sicherheit:
+//   * Aufrufer muss angemeldet sein (Nutzer-JWT) oder die interne Service-Role nutzen. Der öffentliche
+//     anon-Key reicht NICHT.
+//   * Mailversand nur intern (Service-Role); Lesezugriff-Rolle darf nichts schreiben
+//   * Pfade/Dateinamen werden validiert (kein "..", keine Sonderzeichen); optional Wurzelordner-Beschränkung
+//   * Diagnose-Aktionen (debugFile, listSite) wurden entfernt
+//
+// Dashboard-Deployment: Datei ist eigenständig.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-const TENANT_ID = Deno.env.get('GRAPH_TENANT_ID')!
-const CLIENT_ID = Deno.env.get('GRAPH_CLIENT_ID')!
-const CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET')!
-const SENDER_EMAIL = Deno.env.get('GRAPH_SENDER_EMAIL')!
-const DRIVE_ID = Deno.env.get('GRAPH_DRIVE_ID')!
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
+
+let TENANT_ID = ''
+let CLIENT_ID = ''
+let CLIENT_SECRET = ''
+let SENDER_EMAIL = ''
+let DRIVE_ID = ''
+let ROOT_RESTRICTION = ''
+let cfgLoadedAt = 0
+
+// Konfiguration laden: zuerst Datenbank (Vault), sonst Umgebungsvariablen. 30 s Cache.
+async function loadConfig(): Promise<void> {
+  if (TENANT_ID && Date.now() - cfgLoadedAt < 30_000) return
+  try {
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
+    const { data } = await admin.from('sharepoint_settings').select('*').eq('id', 1).maybeSingle()
+    if (data?.tenant_id && data?.client_id && data?.drive_id && data?.client_secret_id) {
+      const { data: secret } = await admin.rpc('sharepoint_read_secret')
+      if (secret) {
+        TENANT_ID = data.tenant_id
+        CLIENT_ID = data.client_id
+        CLIENT_SECRET = secret as string
+        DRIVE_ID = data.drive_id
+        SENDER_EMAIL = data.sender_email || Deno.env.get('GRAPH_SENDER_EMAIL') || ''
+        ROOT_RESTRICTION = data.root_restriction || ''
+        cfgLoadedAt = Date.now()
+        return
+      }
+    }
+  } catch (_e) { /* Fallback auf Env */ }
+  TENANT_ID = Deno.env.get('GRAPH_TENANT_ID') ?? ''
+  CLIENT_ID = Deno.env.get('GRAPH_CLIENT_ID') ?? ''
+  CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET') ?? ''
+  SENDER_EMAIL = Deno.env.get('GRAPH_SENDER_EMAIL') ?? ''
+  DRIVE_ID = Deno.env.get('GRAPH_DRIVE_ID') ?? ''
+  ROOT_RESTRICTION = ''
+  cfgLoadedAt = Date.now()
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+type Caller = { kind: 'service' } | { kind: 'user'; id: string; roles: string[] }
+
+// Aufrufer prüfen: Service-Role (interne Functions) oder echter angemeldeter Nutzer
+async function authenticate(req: Request): Promise<Caller> {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+  if (!token) throw new HttpError(401, 'Nicht authentifiziert')
+  if (SERVICE_KEY && timingSafeEqual(token, SERVICE_KEY)) return { kind: 'service' }
+  const callerClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } } })
+  const { data: { user }, error } = await callerClient.auth.getUser()
+  if (error || !user) throw new HttpError(401, 'Nicht authentifiziert')
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
+  const { data: roleRows } = await admin.from('user_roles').select('roles(name)').eq('user_id', user.id)
+  const roles = (roleRows ?? []).map((r: any) => r?.roles?.name).filter(Boolean) as string[]
+  return { kind: 'user', id: user.id, roles }
+}
+
+// Pfad validieren: kein "..", keine Steuer-/Sonderzeichen, optional Wurzelordner-Beschränkung
+function safePath(p: unknown): string {
+  if (p === undefined || p === null || p === '') return ROOT_RESTRICTION
+  if (typeof p !== 'string' || p.length > 400 || /[\u0000-\u001f\\<>:"|?*]/.test(p)) throw new HttpError(400, 'Ungültiger Pfad')
+  const parts = p.split('/').filter(Boolean)
+  if (parts.some(x => x === '.' || x === '..')) throw new HttpError(400, 'Ungültiger Pfad')
+  const norm = parts.length ? '/' + parts.join('/') : ''
+  if (ROOT_RESTRICTION) {
+    if (!norm) return ROOT_RESTRICTION
+    if (norm !== ROOT_RESTRICTION && !norm.startsWith(ROOT_RESTRICTION + '/')) throw new HttpError(403, 'Pfad liegt außerhalb des freigegebenen Wurzelordners')
+  }
+  return norm
+}
+
+// Datei-/Ordnername: ein einzelnes Segment
+function safeName(n: unknown): string {
+  if (typeof n !== 'string' || !n.trim() || n.length > 200 || /[\u0000-\u001f\\/<>:"|?*]/.test(n) || n === '.' || n === '..' || n.includes('..')) {
+    throw new HttpError(400, 'Ungültiger Datei- oder Ordnername')
+  }
+  return n
 }
 
 // ─── Token holen (Client Credentials Flow) ───────────────────────────────────
@@ -125,41 +222,31 @@ serve(async (req) => {
   }
 
   try {
-    const { action, payload } = await req.json()
+    const caller = await authenticate(req)
+    await loadConfig()
+    if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET || !DRIVE_ID) throw new HttpError(503, 'SharePoint ist nicht konfiguriert')
+
+    const { action, payload: rawPayload } = await req.json()
+    const payload = { ...(rawPayload ?? {}) } as Record<string, any>
+
+    // Berechtigungen je Aktion
+    const WRITE_ACTIONS = ['createFolder', 'uploadFile', 'uploadPdf']
+    if (action === 'sendMail' && caller.kind !== 'service') throw new HttpError(403, 'Mailversand nur intern erlaubt')
+    if (WRITE_ACTIONS.includes(action) && caller.kind === 'user' && caller.roles.includes('Lesezugriff')) {
+      throw new HttpError(403, 'Keine Schreibberechtigung')
+    }
+
+    // Eingaben validieren (Pfade, Namen)
+    if (action !== 'sendMail') {
+      if ('path' in payload) payload.path = safePath(payload.path)
+      if ('folderPath' in payload && payload.folderPath) payload.folderPath = safePath(payload.folderPath)
+      if ('name' in payload) payload.name = safeName(payload.name)
+      if ('fileName' in payload) payload.fileName = safeName(payload.fileName)
+    }
+
     const token = await getGraphToken()
 
     switch (action) {
-      case 'debugFile': {
-        // payload: { path: string } - zeigt Headers und ersten Bytes
-        const url = `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:${payload.path}:/content`
-        const res = await fetch(url, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        const headers: Record<string, string> = {}
-        res.headers.forEach((v, k) => { headers[k] = v })
-        const buffer = await res.arrayBuffer()
-        const bytes = new Uint8Array(buffer)
-        // Ersten 4 Bytes als Hex (PK = 50 4B = ZIP-Magic-Bytes)
-        const magic = Array.from(bytes.slice(0, 4)).map(b => b.toString(16).padStart(2, '0')).join(' ')
-        return new Response(
-          JSON.stringify({ success: true, headers, size: bytes.length, magic }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      case 'listSite': {
-        // payload: { siteUrl: string } - z.B. "whpraede.sharepoint.com:/sites/WHPAkten"
-        const siteRes = await fetch(
-          `https://graph.microsoft.com/v1.0/sites/${payload.siteUrl}:/drive`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        )
-        const siteData = await siteRes.json()
-        return new Response(
-          JSON.stringify({ success: siteRes.ok, data: siteData }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
       case 'listFolderWithFiles': {
         // payload: { path: string } - listet Ordner UND Dateien
         const lfPath = payload.path && payload.path !== '/' ? payload.path : ''
@@ -337,8 +424,11 @@ serve(async (req) => {
           // Relativen Pfad aus folderUrl extrahieren
           // rootWebUrl z.B. "https://whpraede.sharepoint.com/sites/WHPAkten/Freigegebene%20Dokumente"
           // folderUrl  z.B. "https://whpraede.sharepoint.com/sites/WHPAkten/Freigegebene%20Dokumente/FLOX/Rechnungen"
-          const relPath = decodeURIComponent(folderUrl.replace(rootWebUrl, ''))
-          const cleanPath = relPath.replace(/^\/+/, '')
+          if (typeof folderUrl !== 'string' || !rootWebUrl || !folderUrl.startsWith(rootWebUrl)) {
+            throw new HttpError(400, 'folderUrl gehört nicht zur verbundenen SharePoint-Bibliothek')
+          }
+          const relPath = decodeURIComponent(folderUrl.slice(rootWebUrl.length))
+          const cleanPath = safePath(relPath).replace(/^\/+/, '')
           uploadUrl = cleanPath
             ? `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:/${cleanPath}/${fileName}:/content`
             : `https://graph.microsoft.com/v1.0/drives/${DRIVE_ID}/root:/${fileName}:/content`
@@ -391,9 +481,10 @@ serve(async (req) => {
         throw new Error(`Unbekannte Aktion: ${action}`)
     }
   } catch (err) {
+    const status = err instanceof HttpError ? err.status : 500
     return new Response(
       JSON.stringify({ success: false, error: (err as Error).message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
 })

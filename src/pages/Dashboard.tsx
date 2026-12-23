@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Home, Users, CalendarDays,
   BookOpen, Receipt, CreditCard, FileInput, BookMarked, Tag,
   Contact2, MapPin, Wrench, UsersRound, Package, FileText,
-  Pencil, Trash2, Plus, X, Check, ListChecks,
+  Pencil, Trash2, Plus, X, Check, ListChecks, Cloud,
 } from 'lucide-react'
 import {
   useContactTypes,
@@ -292,6 +292,9 @@ export default function Dashboard() {
       : []),
     ...(isSuperAdmin
       ? [{ path: '/setup', label: 'Setup',            icon: Wrench }]
+      : []),
+    ...(isSuperAdmin
+      ? [{ path: '/sharepoint', label: 'SharePoint',  icon: Cloud }]
       : []),
   ]
 

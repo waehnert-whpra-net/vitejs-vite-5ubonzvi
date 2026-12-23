@@ -17,7 +17,8 @@ const corsHeaders = {
 async function sendMailViaGraph(to: string[], subject: string, body: string): Promise<void> {
   const res = await fetch(GRAPH_FUNCTION_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // graph-service verlangt eine Anmeldung; interne Aufrufe nutzen den Service-Key
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
     body: JSON.stringify({ action: 'sendMail', payload: { to, subject, body } }),
   })
   const data = await res.json()

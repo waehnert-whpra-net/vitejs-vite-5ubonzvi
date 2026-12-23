@@ -1,24 +1,100 @@
 // supabase/functions/generate-invoice-docx/index.ts
 //
-// Füllt ein Word-Briefkopf-Template (aus OneDrive) mit Rechnungsdaten,
+// Füllt ein Word-Briefkopf-Template (aus OneDrive/SharePoint) mit Belegdaten,
 // konvertiert es via Microsoft Graph API zu PDF und lädt das PDF hoch.
 //
-// Benötigte Env-Variablen (dieselben wie graph-service):
-//   GRAPH_TENANT_ID
-//   GRAPH_CLIENT_ID
-//   GRAPH_CLIENT_SECRET
-//   GRAPH_DRIVE_ID
-//   GRAPH_INVOICE_TEMPLATE_PATH  — z.B. /FLOX/Templates/Briefkopf_naf.docx
+// Konfiguration: Super-Admin-Seite "SharePoint" in FLOX (Tabelle sharepoint_settings + Vault).
+// Fallback, solange dort nichts hinterlegt ist: Env GRAPH_TENANT_ID, GRAPH_CLIENT_ID,
+// GRAPH_CLIENT_SECRET, GRAPH_DRIVE_ID, GRAPH_INVOICE_TEMPLATE_PATH.
+//
+// Sicherheit: Aufrufer muss angemeldeter Nutzer (kein anon-Key, nicht "Lesezugriff") oder Service-Role sein;
+// Dateinamen/Pfade werden validiert.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-// ─── Env ──────────────────────────────────────────────────────────────────────
-const TENANT_ID     = Deno.env.get('GRAPH_TENANT_ID') ?? ''
-const CLIENT_ID     = Deno.env.get('GRAPH_CLIENT_ID') ?? ''
-const CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET') ?? ''
-const DRIVE_ID      = Deno.env.get('GRAPH_DRIVE_ID') ?? ''
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
+
+// ─── Konfiguration (DB/Vault, Fallback Env) ───────────────────────────────────
+let TENANT_ID = ''
+let CLIENT_ID = ''
+let CLIENT_SECRET = ''
+let DRIVE_ID = ''
 // Pfad zum Template im Drive, z.B. "/FLOX/Templates/Briefkopf_naf.docx"
-const TEMPLATE_PATH = Deno.env.get('GRAPH_INVOICE_TEMPLATE_PATH') ?? '/FLOX/Templates/Briefkopf_naf.docx'
+let TEMPLATE_PATH = '/FLOX/Templates/Briefkopf_naf.docx'
+let ROOT_RESTRICTION = ''
+let cfgLoadedAt = 0
+
+async function loadConfig(): Promise<void> {
+  if (TENANT_ID && Date.now() - cfgLoadedAt < 30_000) return
+  try {
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
+    const { data } = await admin.from('sharepoint_settings').select('*').eq('id', 1).maybeSingle()
+    if (data?.tenant_id && data?.client_id && data?.drive_id && data?.client_secret_id) {
+      const { data: secret } = await admin.rpc('sharepoint_read_secret')
+      if (secret) {
+        TENANT_ID = data.tenant_id
+        CLIENT_ID = data.client_id
+        CLIENT_SECRET = secret as string
+        DRIVE_ID = data.drive_id
+        TEMPLATE_PATH = data.invoice_template_path || '/FLOX/Templates/Briefkopf_naf.docx'
+        ROOT_RESTRICTION = data.root_restriction || ''
+        cfgLoadedAt = Date.now()
+        return
+      }
+    }
+  } catch (_e) { /* Fallback auf Env */ }
+  TENANT_ID = Deno.env.get('GRAPH_TENANT_ID') ?? ''
+  CLIENT_ID = Deno.env.get('GRAPH_CLIENT_ID') ?? ''
+  CLIENT_SECRET = Deno.env.get('GRAPH_CLIENT_SECRET') ?? ''
+  DRIVE_ID = Deno.env.get('GRAPH_DRIVE_ID') ?? ''
+  TEMPLATE_PATH = Deno.env.get('GRAPH_INVOICE_TEMPLATE_PATH') ?? '/FLOX/Templates/Briefkopf_naf.docx'
+  ROOT_RESTRICTION = ''
+  cfgLoadedAt = Date.now()
+}
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+// Service-Role oder angemeldeter Nutzer (ohne Rolle "Lesezugriff")
+async function authenticate(req: Request): Promise<void> {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+  if (!token) throw new HttpError(401, 'Nicht authentifiziert')
+  if (SERVICE_KEY && timingSafeEqual(token, SERVICE_KEY)) return
+  const callerClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${token}` } } })
+  const { data: { user }, error } = await callerClient.auth.getUser()
+  if (error || !user) throw new HttpError(401, 'Nicht authentifiziert')
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
+  const { data: roleRows } = await admin.from('user_roles').select('roles(name)').eq('user_id', user.id)
+  const roles = (roleRows ?? []).map((r: any) => r?.roles?.name)
+  if (roles.includes('Lesezugriff')) throw new HttpError(403, 'Keine Berechtigung')
+}
+
+function safePath(p: string): string {
+  if (p.length > 400 || /[\u0000-\u001f\\<>:"|?*]/.test(p)) throw new HttpError(400, 'Ungültiger Pfad')
+  const parts = p.split('/').filter(Boolean)
+  if (parts.some(x => x === '.' || x === '..')) throw new HttpError(400, 'Ungültiger Pfad')
+  const norm = parts.length ? '/' + parts.join('/') : ''
+  if (ROOT_RESTRICTION && norm && norm !== ROOT_RESTRICTION && !norm.startsWith(ROOT_RESTRICTION + '/')) {
+    throw new HttpError(403, 'Pfad liegt außerhalb des freigegebenen Wurzelordners')
+  }
+  return norm
+}
+
+function safeFileName(n: string): string {
+  if (!n || n.length > 200 || /[\u0000-\u001f\\/<>:"|?*]/.test(n) || n.includes('..')) throw new HttpError(400, 'Ungültiger Dateiname')
+  return n
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -538,12 +614,11 @@ async function resolveFolder(
     )
     const meta = await metaRes.json()
     const rootWebUrl: string = meta.webUrl ?? ''
-    const rel = decodeURIComponent(folderUrl.replace(rootWebUrl, '')).replace(/^\/+|\/+$/g, '')
-    return rel ? `/${rel}` : ''
+    if (!rootWebUrl || !folderUrl.startsWith(rootWebUrl)) throw new HttpError(400, 'folderUrl gehört nicht zur verbundenen SharePoint-Bibliothek')
+    return safePath(decodeURIComponent(folderUrl.slice(rootWebUrl.length)))
   }
   if (folderPath) {
-    const clean = folderPath.replace(/^\/+|\/+$/g, '')
-    return clean ? `/${clean}` : ''
+    return safePath(folderPath)
   }
   return ''
 }
@@ -555,15 +630,19 @@ serve(async (req) => {
   }
 
   try {
-    const { document: doc, items, firma, folderUrl, folderPath, fileName, klauselnActive, klauseln } =
+    await authenticate(req)
+    await loadConfig()
+
+    const { document: doc, items, firma, folderUrl, folderPath, fileName: rawFileName, klauselnActive, klauseln } =
       await req.json() as RequestPayload
+    const fileName = rawFileName ? safeFileName(rawFileName) : rawFileName
 
     if (!doc || !items || !firma || !fileName) {
       throw new Error('Fehlende Pflichtfelder: document, items, firma, fileName')
     }
 
     if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET || !DRIVE_ID) {
-      throw new Error(`Env-Variablen fehlen: TENANT=${!!TENANT_ID} CLIENT=${!!CLIENT_ID} SECRET=${!!CLIENT_SECRET} DRIVE=${!!DRIVE_ID}`)
+      throw new Error(`SharePoint nicht konfiguriert: TENANT=${!!TENANT_ID} CLIENT=${!!CLIENT_ID} SECRET=${!!CLIENT_SECRET} DRIVE=${!!DRIVE_ID}`)
     }
 
     // ── 1. Graph Token ──
@@ -654,7 +733,7 @@ serve(async (req) => {
     console.error('generate-invoice-docx Fehler:', msg)
     return new Response(
       JSON.stringify({ success: false, error: msg }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: err instanceof HttpError ? err.status : 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
 })

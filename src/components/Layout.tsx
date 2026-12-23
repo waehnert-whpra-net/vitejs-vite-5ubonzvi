@@ -1,7 +1,7 @@
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
-import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff, ListChecks } from 'lucide-react'
+import { Users, LogOut, KeyRound, Menu, X, Home, CalendarDays, LayoutDashboard, ShieldCheck, Wrench, BookOpen, Receipt, Eye, EyeOff, ListChecks, Cloud } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useIsAdmin, useIsSuperAdmin, useHasRole, usePermissions, useRealIsSuperAdmin, useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
 import { useRoleImpersonation, type ImpersonatedRole } from '@/contexts/RoleImpersonationContext'
@@ -65,6 +65,7 @@ export default function Layout() {
         ...((isAdmin || isSuperAdmin) ? [{ path: '/users',              label: 'Nutzer & Rechte', icon: ShieldCheck }] : []),
         ...((isAdmin || isSuperAdmin) ? [{ path: '/admin/data-cleanup', label: 'Datenbereinigung', icon: Wrench }] : []),
         ...(isSuperAdmin              ? [{ path: '/setup',              label: 'Setup',            icon: Wrench }] : []),
+        ...(isSuperAdmin              ? [{ path: '/sharepoint',         label: 'SharePoint',       icon: Cloud }] : []),
       ]
 
   const isActive = (path: string) => location.pathname.startsWith(path)

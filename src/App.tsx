@@ -22,6 +22,7 @@ import UserList from '@/pages/UserList'
 import UserForm from '@/pages/UserForm'
 import OptionsPage from '@/pages/accounting/OptionsPage'
 import SetupPage from '@/pages/accounting/SetupPage'
+import SharePointPage from '@/pages/SharePointPage'
 import TransactionsPage from '@/pages/accounting/TransactionsPage'
 import AccountTypesPage from '@/pages/accounting/AccountTypesPage'
 import ImportPatternsPage from '@/pages/accounting/ImportPatternsPage'
@@ -131,6 +132,7 @@ function AppRoutes() {
           <Route path="users/:id/edit" element={<UserForm />} />
           <Route path="options" element={<OptionsPage />} />
           <Route path="setup" element={<SetupPage />} />
+          <Route path="sharepoint" element={<SharePointPage />} />
           <Route path="accounting/transactions" element={<TransactionsPage />} />
           <Route path="accounting/account-types" element={<AccountTypesPage />} />
           <Route path="accounting/import-patterns" element={<ImportPatternsPage />} />

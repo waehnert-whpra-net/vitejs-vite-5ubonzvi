@@ -8,6 +8,9 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const GRAPH_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/graph-service`
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+// graph-service verlangt eine Anmeldung; interne Aufrufe nutzen den Service-Key
+const GRAPH_HEADERS = { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` }
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,7 +22,7 @@ const corsHeaders = {
 async function readFileFromOneDrive(path: string): Promise<Uint8Array> {
   const res = await fetch(GRAPH_FUNCTION_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: GRAPH_HEADERS,
     body: JSON.stringify({ action: 'readFile', payload: { path } }),
   })
   const data = await res.json()
@@ -36,7 +39,7 @@ async function uploadFileToOneDrive(path: string, bytes: Uint8Array): Promise<{ 
   for (let i = 0; i < bytes.length; i += chunkSize) binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
   const res = await fetch(GRAPH_FUNCTION_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: GRAPH_HEADERS,
     body: JSON.stringify({ action: 'uploadFile', payload: { path, contentBase64: btoa(binary) } }),
   })
   const data = await res.json()
