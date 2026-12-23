@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS public.sharepoint_settings (
 INSERT INTO public.sharepoint_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
 ALTER TABLE public.sharepoint_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.sharepoint_settings FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.sharepoint_settings FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.sharepoint_settings TO service_role;
 
