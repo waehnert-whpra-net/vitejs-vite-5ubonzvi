@@ -22,6 +22,8 @@ type Props = {
   onClose?: () => void
   highlight?: boolean
   openTimesInitially?: boolean
+  /** Vorausgewählte Verknüpfung bei einer neuen Aufgabe (z. B. aus einer Nutzung heraus) */
+  presetLink?: TodoLink | null
 }
 
 const taskLinkValue = (t: TodoTask | null): TodoLink | null =>
@@ -34,7 +36,7 @@ const linkSig = (l: TodoLink | null) => (l ? `${l.kind}:${l.id}` : '')
 const toBudgetString = (n: number | null | undefined) => (n == null ? '' : String(n))
 
 export default function TaskCard({
-  task, entries, canEdit, canEditEntry, onEditEntry, onClose, highlight, openTimesInitially,
+  task, entries, canEdit, canEditEntry, onEditEntry, onClose, highlight, openTimesInitially, presetLink,
 }: Props) {
   const isNew = !task
   const save = useSaveTodoTask()
@@ -47,7 +49,7 @@ export default function TaskCard({
   const [budget, setBudget] = useState(toBudgetString(task?.hours_budget))
   const [isDone, setIsDone] = useState(task?.is_done ?? false)
   const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assignees.map(a => a.contact_id) ?? [])
-  const [link, setLink] = useState<TodoLink | null>(taskLinkValue(task))
+  const [link, setLink] = useState<TodoLink | null>(taskLinkValue(task) ?? presetLink ?? null)
   const [pending, setPending] = useState<File[]>([])
   const [showTimes, setShowTimes] = useState(!!openTimesInitially)
   const [confirmDelete, setConfirmDelete] = useState(false)

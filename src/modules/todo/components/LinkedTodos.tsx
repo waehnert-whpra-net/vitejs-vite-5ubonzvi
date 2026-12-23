@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronRight, ListChecks, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListChecks, Loader2, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import TaskRow from './TaskRow'
 import TaskCard from './TaskCard'
 import {
   useTodoAccess, useTodoTasks, useTodoTimeEntries, useDeleteTodoTask,
-  type TodoTimeEntry,
+  type TodoLink, type TodoTimeEntry,
 } from '../hooks'
 
 /**
@@ -20,6 +21,7 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
   const del = useDeleteTodoTask()
   const [open, setOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
   const hasTarget = !!(usageId || groupId)
 
   const { data: allTasks = [], isLoading, error } = useTodoTasks()
@@ -38,6 +40,8 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
     }
     return m
   }, [entries])
+
+  const presetLink: TodoLink | null = usageId ? { kind: 'usage', id: usageId } : groupId ? { kind: 'group', id: groupId } : null
 
   // Rollen ohne ToDo-Zugriff (z. B. Saunameister) sehen den Kasten nicht
   if (!access.canRead) return null
@@ -75,8 +79,23 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
           {hasTarget && error && (
             <p className="text-sm text-red-600">ToDo konnten nicht geladen werden: {(error as Error).message}</p>
           )}
-          {hasTarget && !isLoading && !error && tasks.length === 0 && (
+          {hasTarget && !isLoading && !error && tasks.length === 0 && !creating && (
             <p className="text-sm text-gray-400">Keine verknüpften ToDo.</p>
+          )}
+
+          {hasTarget && access.canWrite && !creating && (
+            <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => { setEditingId(null); setCreating(true) }}>
+              <Plus className="h-4 w-4" /> Neues ToDo erstellen
+            </Button>
+          )}
+
+          {creating && access.canWrite && (
+            <TaskCard
+              task={null} entries={[]} canEdit
+              canEditEntry={() => false} onEditEntry={() => {}}
+              presetLink={presetLink}
+              onClose={() => setCreating(false)}
+            />
           )}
 
           {tasks.map(t => {
@@ -103,7 +122,7 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
                 canEdit={canEdit}
                 canRecord={access.canWrite}
                 onRecord={() => navigate(`/todo/times?new=${t.id}`)}
-                onEdit={() => setEditingId(t.id)}
+                onEdit={() => { setCreating(false); setEditingId(t.id) }}
                 onDelete={canEdit ? () => { if (confirm('Aufgabe wirklich löschen?')) del.mutate(t.id) } : undefined}
               />
             )

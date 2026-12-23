@@ -94,7 +94,7 @@ export default function LinkPicker({ value, onChange, task, disabled }: Props) {
         {value && !current && style && Icon && (
           <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${style.cls.replace(/hover:\S+/g, '')}`}>
             <Icon className="h-3 w-3" />
-            {KINDS.find(k => k.kind === value.kind)?.label} (neu gewählt – erst speichern)
+            {KINDS.find(k => k.kind === value.kind)?.label} (wird beim Speichern verknüpft)
           </span>
         )}
         {!disabled && (
