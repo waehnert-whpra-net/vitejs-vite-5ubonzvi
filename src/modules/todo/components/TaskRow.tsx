@@ -43,10 +43,10 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
       <CardContent className="p-3 sm:p-4">
         <div className="flex items-start gap-3">
           {(() => {
-            const noTime = !task.is_done && total === 0
+            const noTime = !task.is_done && !(budget != null && budget > 0)
             return (
               <div className={`hidden sm:flex w-11 h-11 rounded-lg items-center justify-center shrink-0 ${task.is_done ? 'bg-green-100' : noTime ? 'bg-red-100' : 'bg-indigo-100'}`}
-                title={noTime ? 'Noch keine Zeit gebucht' : undefined}>
+                title={noTime ? 'Kein Stundenbudget' : undefined}>
                 {task.is_done
                   ? <CheckCircle2 className="h-6 w-6 text-green-600" />
                   : noTime
