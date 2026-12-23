@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperclip, Pencil, Plus, Trash2, UserCircle, Users } from 'lucide-react'
+import { CheckCircle2, Info, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperclip, Pencil, Plus, Trash2, UserCircle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { LinkBadge } from './LinkPicker'
@@ -42,11 +42,19 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
     >
       <CardContent className="p-3 sm:p-4">
         <div className="flex items-start gap-3">
-          <div className={`hidden sm:flex w-11 h-11 rounded-lg items-center justify-center shrink-0 ${task.is_done ? 'bg-green-100' : 'bg-indigo-100'}`}>
-            {task.is_done
-              ? <CheckCircle2 className="h-6 w-6 text-green-600" />
-              : <ListChecks className="h-6 w-6 text-indigo-600" />}
-          </div>
+          {(() => {
+            const noTime = !task.is_done && total === 0
+            return (
+              <div className={`hidden sm:flex w-11 h-11 rounded-lg items-center justify-center shrink-0 ${task.is_done ? 'bg-green-100' : noTime ? 'bg-red-100' : 'bg-indigo-100'}`}
+                title={noTime ? 'Noch keine Zeit gebucht' : undefined}>
+                {task.is_done
+                  ? <CheckCircle2 className="h-6 w-6 text-green-600" />
+                  : noTime
+                    ? <Info className="h-6 w-6 text-red-500" />
+                    : <ListChecks className="h-6 w-6 text-indigo-600" />}
+              </div>
+            )
+          })()}
 
           <div className="flex-1 min-w-0 space-y-1.5">
             {/* Zeile 1: Aufgabe (max. 20 Zeichen), Status, Ersteller, Bearbeiter */}
