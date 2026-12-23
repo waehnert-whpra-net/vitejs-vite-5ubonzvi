@@ -18,6 +18,9 @@ export type TodoAttachment = {
 
 export type TodoContact = { id: string; first_name: string | null; last_name: string | null }
 
+export type TodoLinkKind = 'unit' | 'usage' | 'group'
+export type TodoLink = { kind: TodoLinkKind; id: string }
+
 export type TodoTask = {
   id: string
   description: string
@@ -26,6 +29,16 @@ export type TodoTask = {
   created_by_user_id: string | null
   created_by_name: string | null
   created_at: string
+  unit_id: string | null
+  usage_id: string | null
+  group_usage_id: string | null
+  unit: { id: string; nr: number | null; name: string | null; short_code: string | null } | null
+  usage: {
+    id: string; nr: number | null; date_from: string | null; date_to: string | null
+    unit: { name: string | null; short_code: string | null } | null
+    contact: { first_name: string | null; last_name: string | null; company_name: string | null; is_company: boolean } | null
+  } | null
+  group_usage: { id: string; name: string | null; date_from: string | null; date_to: string | null } | null
   assignees: { contact_id: string; contact: TodoContact | null }[]
   attachments: TodoAttachment[]
 }
@@ -70,6 +83,46 @@ export const todayIso = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+export const fmtShortDate = (iso: string | null | undefined) => {
+  if (!iso) return ''
+  const d = new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso)
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })
+}
+
+export const fmtRange = (from: string | null | undefined, to: string | null | undefined) =>
+  from && to ? `${fmtShortDate(from)}–${fmtShortDate(to)}` : from ? `ab ${fmtShortDate(from)}` : ''
+
+export const unitLabel = (u: { nr?: number | null; name: string | null; short_code: string | null }) =>
+  u.name || u.short_code || (u.nr != null ? `Einheit ${u.nr}` : 'Einheit')
+
+type UsageLike = {
+  date_from: string | null; date_to: string | null
+  unit?: { name: string | null; short_code: string | null } | null
+  contact?: { first_name: string | null; last_name: string | null; company_name: string | null; is_company: boolean } | null
+}
+export const usageLabel = (u: UsageLike) => {
+  const who = u.contact
+    ? (u.contact.is_company ? u.contact.company_name : personName(u.contact)) || ''
+    : ''
+  return [u.unit ? unitLabel({ name: u.unit.name, short_code: u.unit.short_code }) : '', who, fmtRange(u.date_from, u.date_to)]
+    .filter(Boolean).join(' · ') || 'Nutzung'
+}
+
+export const groupLabel = (g: { name: string | null; date_from: string | null; date_to: string | null }) =>
+  [g.name || 'Gastro-Event', fmtRange(g.date_from, g.date_to)].filter(Boolean).join(' · ')
+
+/** Verknüpfung einer Aufgabe (höchstens eine) samt Anzeigetext und Ziel-URL */
+export function taskLink(t: Pick<TodoTask, 'unit' | 'usage' | 'group_usage' | 'unit_id' | 'usage_id' | 'group_usage_id'>):
+  { kind: TodoLinkKind; id: string; label: string; typeLabel: string; url: string } | null {
+  if (t.unit_id) return { kind: 'unit', id: t.unit_id, typeLabel: 'Einheit', label: t.unit ? unitLabel(t.unit) : 'Einheit', url: `/properties/units/${t.unit_id}/edit` }
+  if (t.usage_id) return { kind: 'usage', id: t.usage_id, typeLabel: 'Nutzung', label: t.usage ? usageLabel(t.usage) : 'Nutzung', url: `/properties/usages/${t.usage_id}/edit` }
+  if (t.group_usage_id) return { kind: 'group', id: t.group_usage_id, typeLabel: 'Gastro-Event', label: t.group_usage ? groupLabel(t.group_usage) : 'Gastro-Event', url: `/properties/group-usages/${t.group_usage_id}/edit` }
+  return null
+}
+
+export const isImageAttachment = (a: { file_name: string; mime_type?: string | null }) =>
+  (a.mime_type ?? '').startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i.test(a.file_name)
 
 /** Erste Zeile, höchstens n Zeichen; bei Kürzung mit „…“ */
 export const shortText = (s: string, n = 20) => {
@@ -117,7 +170,14 @@ export function useTodoTasks() {
         .select(`
           *,
           assignees:todo_task_assignees(contact_id, contact:contacts(id, first_name, last_name)),
-          attachments:todo_attachments(*)
+          attachments:todo_attachments(*),
+          unit:property_units(id, nr, name, short_code),
+          usage:property_usages(
+            id, nr, date_from, date_to,
+            unit:property_units(name, short_code),
+            contact:contacts!contact_id(first_name, last_name, company_name, is_company)
+          ),
+          group_usage:group_usages(id, name, date_from, date_to)
         `)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
@@ -178,9 +238,10 @@ async function uploadFiles(parent: { task?: string; entry?: string }, files: Fil
   if (errors.length) throw new Error(`Anhänge konnten nicht gespeichert werden – ${errors.join('; ')}`)
 }
 
+/** Bilder werden im Browser angezeigt, andere Dateien heruntergeladen. */
 export async function openTodoAttachment(att: TodoAttachment) {
   const { data, error } = await supabase.storage.from(BUCKET)
-    .createSignedUrl(att.storage_path, 300, { download: att.file_name })
+    .createSignedUrl(att.storage_path, 300, isImageAttachment(att) ? undefined : { download: att.file_name })
   if (error || !data?.signedUrl) throw error ?? new Error('Datei nicht verfügbar')
   window.open(data.signedUrl, '_blank', 'noopener')
 }
@@ -213,6 +274,21 @@ export function useDeleteTodoAttachment() {
   })
 }
 
+/** Temporäre Adresse für Vorschaubilder (Bucket ist privat). */
+export function useAttachmentUrl(storagePath: string, enabled = true) {
+  return useQuery({
+    queryKey: ['todo_att_url', storagePath],
+    enabled,
+    staleTime: 50 * 60 * 1000,
+    gcTime: 55 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(storagePath, 3600)
+      if (error || !data?.signedUrl) throw error ?? new Error('Datei nicht verfügbar')
+      return data.signedUrl
+    },
+  })
+}
+
 // ─── Aufgaben speichern / löschen ────────────────────────────────────────────────────────
 
 export function useSaveTodoTask() {
@@ -224,14 +300,21 @@ export function useSaveTodoTask() {
       hours_budget: number | null
       is_done: boolean
       assigneeIds: string[]
+      link: TodoLink | null
       files?: File[]
     }) => {
+      const linkCols = {
+        unit_id: p.link?.kind === 'unit' ? p.link.id : null,
+        usage_id: p.link?.kind === 'usage' ? p.link.id : null,
+        group_usage_id: p.link?.kind === 'group' ? p.link.id : null,
+      }
       let taskId = p.id
       if (taskId) {
         const { error } = await supabase.from('todo_tasks').update({
           description: p.description,
           hours_budget: p.hours_budget,
           is_done: p.is_done,
+          ...linkCols,
           updated_at: new Date().toISOString(),
         }).eq('id', taskId)
         if (error) throw error
@@ -242,6 +325,7 @@ export function useSaveTodoTask() {
           description: p.description,
           hours_budget: p.hours_budget,
           is_done: p.is_done,
+          ...linkCols,
           created_by_user_id: user?.id ?? null,
           created_by_name: name,
         }).select('id').single()

@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import AttachmentsField from './AttachmentsField'
 import EmployeePicker from './EmployeePicker'
+import LinkPicker from './LinkPicker'
 import {
   useSaveTodoTask, useDeleteTodoTask, useAddTodoAttachments, useDeleteTodoAttachment,
   entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
-  type TodoTask, type TodoTimeEntry,
+  type TodoLink, type TodoTask, type TodoTimeEntry,
 } from '../hooks'
 
 type Props = {
@@ -22,6 +23,13 @@ type Props = {
   highlight?: boolean
   openTimesInitially?: boolean
 }
+
+const taskLinkValue = (t: TodoTask | null): TodoLink | null =>
+  t?.unit_id ? { kind: 'unit', id: t.unit_id }
+  : t?.usage_id ? { kind: 'usage', id: t.usage_id }
+  : t?.group_usage_id ? { kind: 'group', id: t.group_usage_id }
+  : null
+const linkSig = (l: TodoLink | null) => (l ? `${l.kind}:${l.id}` : '')
 
 const toBudgetString = (n: number | null | undefined) => (n == null ? '' : String(n))
 
@@ -39,6 +47,7 @@ export default function TaskCard({
   const [budget, setBudget] = useState(toBudgetString(task?.hours_budget))
   const [isDone, setIsDone] = useState(task?.is_done ?? false)
   const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assignees.map(a => a.contact_id) ?? [])
+  const [link, setLink] = useState<TodoLink | null>(taskLinkValue(task))
   const [pending, setPending] = useState<File[]>([])
   const [showTimes, setShowTimes] = useState(!!openTimesInitially)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -46,7 +55,7 @@ export default function TaskCard({
 
   // Serverstand übernehmen, solange nichts lokal geändert wurde
   const serverSig = task
-    ? JSON.stringify([task.description, task.hours_budget, task.is_done, task.assignees.map(a => a.contact_id).sort()])
+    ? JSON.stringify([task.description, task.hours_budget, task.is_done, task.assignees.map(a => a.contact_id).sort(), linkSig(taskLinkValue(task))])
     : ''
   const dirty = isNew
     ? true
@@ -54,6 +63,7 @@ export default function TaskCard({
       || budget !== toBudgetString(task.hours_budget)
       || isDone !== task.is_done
       || JSON.stringify([...assigneeIds].sort()) !== JSON.stringify(task.assignees.map(a => a.contact_id).sort())
+      || linkSig(link) !== linkSig(taskLinkValue(task))
 
   const wasDirty = useRef(false)
   wasDirty.current = dirty
@@ -63,6 +73,7 @@ export default function TaskCard({
     setBudget(toBudgetString(task.hours_budget))
     setIsDone(task.is_done)
     setAssigneeIds(task.assignees.map(a => a.contact_id))
+    setLink(taskLinkValue(task))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverSig])
 
@@ -92,6 +103,7 @@ export default function TaskCard({
         hours_budget: b,
         is_done: isDone,
         assigneeIds,
+        link,
         files: isNew ? pending : undefined,
       })
       setPending([])
@@ -179,6 +191,14 @@ export default function TaskCard({
               </span>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Verknüpfung mit Einheit / Nutzung / Gastro-Event */}
+      <div>
+        <Label className="text-xs text-gray-500">Verknüpfung</Label>
+        <div className="mt-1">
+          <LinkPicker value={link} onChange={setLink} task={task} disabled={!canEdit} />
         </div>
       </div>
 

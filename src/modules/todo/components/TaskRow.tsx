@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, ListChecks, Paperclip, Pencil, Plus, Trash2, UserCircle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { LinkBadge } from './LinkPicker'
 import {
   openTodoAttachment, shortText, entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
   type TodoTask, type TodoTimeEntry,
@@ -62,6 +63,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
               <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-xs" title={`erstellt am ${fmtDateTimeDE(task.created_at)}`}>
                 <UserCircle className="h-3 w-3" /> Ersteller: {task.created_by_name ?? '–'}
               </span>
+              <LinkBadge task={task} />
               {task.assignees.length === 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 text-gray-400 px-2 py-0.5 text-xs border border-dashed">
                   <Users className="h-3 w-3" /> kein Bearbeiter
