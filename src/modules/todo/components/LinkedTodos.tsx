@@ -1,16 +1,43 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, ChevronDown, ChevronRight, ListChecks, Loader2, Users, UserCircle } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListChecks, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useTodoAccess, useLinkedTodos, fmtDateTimeDE, fmtHours, personName } from '../hooks'
+import TaskRow from './TaskRow'
+import TaskCard from './TaskCard'
+import {
+  useTodoAccess, useTodoTasks, useTodoTimeEntries, useDeleteTodoTask,
+  type TodoTimeEntry,
+} from '../hooks'
 
-/** Kasten „ToDo“ in Nutzung / Gastro-Event: alle verknüpften Aufgaben (auch erledigte), nach Erstellungsdatum. */
+/**
+ * Kasten „ToDo“ in Nutzung / Gastro-Event: alle verknüpften Aufgaben (auch erledigte),
+ * nach Erstellungsdatum (neueste zuerst) – mit demselben Aussehen und denselben Funktionen
+ * (Stift → bearbeiten, Zeiten, Erfassen, Löschen) wie in der ToDo-Liste.
+ */
 export default function LinkedTodos({ usageId, groupId }: { usageId?: string; groupId?: string }) {
   const access = useTodoAccess()
   const navigate = useNavigate()
+  const del = useDeleteTodoTask()
   const [open, setOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const hasTarget = !!(usageId || groupId)
-  const { data: tasks = [], isLoading, error } = useLinkedTodos({ usageId, groupId }, access.canRead)
+
+  const { data: allTasks = [], isLoading, error } = useTodoTasks()
+  const { data: entries = [] } = useTodoTimeEntries()
+
+  const tasks = useMemo(
+    () => allTasks.filter(t => (usageId ? t.usage_id === usageId : groupId ? t.group_usage_id === groupId : false)),
+    [allTasks, usageId, groupId],
+  )
+  const entriesByTask = useMemo(() => {
+    const m = new Map<string, TodoTimeEntry[]>()
+    for (const e of entries) {
+      const arr = m.get(e.task_id) ?? []
+      arr.push(e)
+      m.set(e.task_id, arr)
+    }
+    return m
+  }, [entries])
 
   // Rollen ohne ToDo-Zugriff (z. B. Saunameister) sehen den Kasten nicht
   if (!access.canRead) return null
@@ -53,37 +80,32 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
           )}
 
           {tasks.map(t => {
-            const total = t.entries.reduce((s, e) => s + (e.hour_to - e.hour_from), 0)
-            const over = t.hours_budget != null && total > t.hours_budget
+            const canEdit = access.canEditTask(t)
+            if (editingId === t.id) {
+              return (
+                <TaskCard
+                  key={t.id}
+                  task={t}
+                  entries={entriesByTask.get(t.id) ?? []}
+                  canEdit={canEdit}
+                  canEditEntry={() => false}
+                  onEditEntry={() => {}}
+                  onClose={() => setEditingId(null)}
+                  highlight
+                />
+              )
+            }
             return (
-              <button
+              <TaskRow
                 key={t.id}
-                type="button"
-                onClick={() => navigate(`/todo?task=${t.id}`)}
-                className={`w-full rounded-lg border p-3 text-left hover:shadow-sm transition-shadow ${t.is_done ? 'bg-gray-50' : 'bg-white'}`}
-                title="In der ToDo-Liste öffnen"
-              >
-                <div className="flex items-start gap-2">
-                  {t.is_done
-                    ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                    : <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />}
-                  <p className="flex-1 whitespace-pre-line text-sm text-gray-900">{t.description}</p>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${t.is_done ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
-                    {t.is_done ? 'Erledigt' : 'Offen'}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs text-gray-500">
-                  <span>erstellt am {fmtDateTimeDE(t.created_at)}</span>
-                  <span className="inline-flex items-center gap-1"><UserCircle className="h-3 w-3" /> {t.created_by_name ?? '–'}</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="h-3 w-3" />
-                    {t.assignees.length ? t.assignees.map(a => personName(a.contact) || 'Unbekannt').join(', ') : 'kein Bearbeiter'}
-                  </span>
-                  <span className={over ? 'font-semibold text-red-600' : ''}>
-                    Gebucht: {fmtHours(total)}{t.hours_budget != null ? ` von ${fmtHours(t.hours_budget)}` : ''}
-                  </span>
-                </div>
-              </button>
+                task={t}
+                entries={entriesByTask.get(t.id) ?? []}
+                canEdit={canEdit}
+                canRecord={access.canWrite}
+                onRecord={() => navigate(`/todo/times?new=${t.id}`)}
+                onEdit={() => setEditingId(t.id)}
+                onDelete={canEdit ? () => { if (confirm('Aufgabe wirklich löschen?')) del.mutate(t.id) } : undefined}
+              />
             )
           })}
         </CardContent>
