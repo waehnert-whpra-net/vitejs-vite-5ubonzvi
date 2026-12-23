@@ -261,7 +261,7 @@ export default function Dashboard() {
   const roleName = myRoleName ?? (isSuperAdmin ? 'Super-Admin' : hasRole ? 'Mitarbeiter' : 'Gast')
 
   const roleColor =
-    isSuperAdmin ? 'bg-purple-100 text-purple-800 border-purple-200' :
+    isSuperAdmin ? 'bg-red-100    text-red-800    border-red-200'    :
     isAdmin       ? 'bg-red-100    text-red-800    border-red-200'    :
     hasRole       ? 'bg-green-100  text-green-700  border-green-200'  :
                     'bg-gray-100   text-gray-600   border-gray-200'
@@ -294,7 +294,7 @@ export default function Dashboard() {
       ? [{ path: '/setup', label: 'Setup',            icon: Wrench }]
       : []),
     ...(isSuperAdmin
-      ? [{ path: '/sharepoint', label: 'SharePoint',  icon: Cloud }]
+      ? [{ path: '/sharepoint', label: 'SharePoint',  icon: Cloud, colorClass: 'bg-red-100 text-red-800 border-red-200 hover:bg-red-200' }]
       : []),
   ]
 
@@ -404,8 +404,8 @@ export default function Dashboard() {
                 {OTHER_ITEMS.map(item => (
                   <NavBtn
                     key={item.path}
-                    {...item}
                     colorClass="bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100"
+                    {...item}
                   />
                 ))}
 
