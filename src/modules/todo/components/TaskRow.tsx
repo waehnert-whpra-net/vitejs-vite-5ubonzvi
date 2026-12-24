@@ -31,6 +31,8 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
   const total = entries.reduce((s, e) => s + entryHours(e), 0)
   const budget = task.hours_budget
   const over = budget != null && total > budget
+  // Reine Informationsaufgabe: kein Stundenbudget → keine Angaben zu gebuchten Zeiten
+  const isInfoTask = !(budget != null && budget > 0)
   const sorted = [...entries].sort((a, b) =>
     a.work_date === b.work_date ? b.hour_from - a.hour_from : b.work_date.localeCompare(a.work_date))
 
@@ -43,7 +45,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
       <CardContent className="p-3 sm:p-4">
         <div className="flex items-start gap-3">
           {(() => {
-            const noTime = !task.is_done && !(budget != null && budget > 0)
+            const noTime = !task.is_done && isInfoTask
             return (
               <div className={`hidden sm:flex w-11 h-11 rounded-lg items-center justify-center shrink-0 ${task.is_done ? 'bg-green-100' : noTime ? 'bg-red-100' : 'bg-indigo-100'}`}
                 title={noTime ? 'Kein Stundenbudget' : undefined}>
@@ -99,19 +101,23 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
               ))}
               <span>erstellt am {fmtDateTimeDE(task.created_at)}</span>
               {task.follow_up_date && (
-                <span>Wiedervorlage: <span className={isPastDate(task.follow_up_date) ? 'font-semibold text-red-600' : 'text-gray-700'}>{fmtDateDE(task.follow_up_date)}</span></span>
+                <span>Wiedervorlage: <span className={!task.is_done && isPastDate(task.follow_up_date) ? 'font-semibold text-red-600' : 'text-gray-700'}>{fmtDateDE(task.follow_up_date)}</span></span>
               )}
-              <span className={over ? 'font-semibold text-red-600' : ''}>
-                Gebucht: {fmtHours(total)}{budget != null ? ` von ${fmtHours(budget)}` : ' (ohne Budget)'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowTimes(s => !s)}
-                className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 text-gray-700 hover:bg-gray-50"
-              >
-                {showTimes ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                <Clock className="h-3.5 w-3.5" /> Zeiten ({entries.length})
-              </button>
+              {!isInfoTask && (
+                <>
+                  <span className={over ? 'font-semibold text-red-600' : ''}>
+                    Gebucht: {fmtHours(total)}{budget != null ? ` von ${fmtHours(budget)}` : ' (ohne Budget)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTimes(s => !s)}
+                    className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 text-gray-700 hover:bg-gray-50"
+                  >
+                    {showTimes ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                    <Clock className="h-3.5 w-3.5" /> Zeiten ({entries.length})
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
@@ -135,7 +141,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
           </div>
         </div>
 
-        {showTimes && (
+        {showTimes && !isInfoTask && (
           <div className="mt-3 rounded-md bg-gray-50 border border-gray-200 divide-y">
             {/* Gesamtsumme oben, damit man bei vielen Zeiten nicht scrollen muss */}
             <div className="px-3 py-2 text-sm font-medium text-gray-800 flex items-center justify-between gap-2">

@@ -160,7 +160,7 @@ export default function TaskCard({
             value={followUp}
             disabled={!canEdit}
             onChange={e => setFollowUp(e.target.value)}
-            className={`rounded-md border border-input bg-background px-1.5 py-0.5 text-xs ${isPastDate(followUp) ? 'font-semibold text-red-600' : 'text-gray-800'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70`}
+            className={`rounded-md border border-input bg-background px-1.5 py-0.5 text-xs ${!isDone && isPastDate(followUp) ? 'font-semibold text-red-600' : 'text-gray-800'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70`}
           />
         </label>
         <label className={`ml-auto inline-flex items-center gap-1.5 text-sm ${canEdit ? 'cursor-pointer' : ''}`}>
