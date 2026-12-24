@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, Pencil, Trash2, Search, CalendarDays, Users, Infinity, UsersRound, Bed, Calendar, CheckCircle2, UserCog, User, Eye } from 'lucide-react'
-import { useIsSaunameister, useMyProfile } from '@/hooks/usePermissions'
+import { useIsSaunameister, useMyProfile, useMyContact } from '@/hooks/usePermissions'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { SAUNA_UNIT_NAME } from '@/lib/constants'
 
 // ─── Kompakter Angebot-Status-Badge (für erste Zeile) ────────────────────────
@@ -89,6 +90,10 @@ export default function UsageList() {
 
   const isSaunameister = useIsSaunameister()
   const { data: myProfile } = useMyProfile()
+  const { data: myContact } = useMyContact()
+  const [onlyMine, setOnlyMine] = usePersistedState('usages.onlyMine', false)
+  // Filter nach Verantwortlichem (nur für Nutzer mit eigenem Kontakt; nicht für Saunameister)
+  const mineActive = onlyMine && !!myContact?.id && !isSaunameister
 
   const { data: allUnits } = usePropertyUnits()
   const saunaUnitId = allUnits?.find(u => u.name === SAUNA_UNIT_NAME)?.id
@@ -133,6 +138,7 @@ export default function UsageList() {
       u.calendar_comment?.toLowerCase().includes(search.toLowerCase())
     )
     if (!matchesSearch) return false
+    if (mineActive && (u as any).responsible_contact_id !== myContact!.id) return false
     if (hideUnlimited && u.is_unlimited) return false
     // Datumsfilter: nicht als früher return – alle weiteren Filter müssen trotzdem greifen
     if (filter === 'current' && getUsageState(u) !== 'current') return false
@@ -198,6 +204,7 @@ export default function UsageList() {
       ([(g.contact as any)?.first_name, (g.contact as any)?.last_name].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()))
     )
     if (!matchesSearch) return false
+    if (mineActive && (g as any).responsible_contact_id !== myContact!.id) return false
     // Datumsfilter: nicht als früher return – alle weiteren Filter müssen trotzdem greifen
     if (filter === 'current' && getUsageState(g) !== 'current') return false
     if (filter === 'future' && getUsageState(g) !== 'future') return false
@@ -382,6 +389,14 @@ export default function UsageList() {
           <Infinity className="h-3.5 w-3.5" />
           {hideUnlimited ? 'nicht anzeigen' : 'anzeigen'}
         </button>
+
+        {/* Nur Nutzungen, für die ich verantwortlich bin */}
+        {!isSaunameister && myContact?.id && (
+          <label className="inline-flex items-center gap-1.5 text-sm text-gray-700 whitespace-nowrap">
+            <input type="checkbox" className="h-4 w-4" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} />
+            Nur meine Nutzungen
+          </label>
+        )}
 
         {/* Farbfilter – kumulativ */}
         <div className="flex items-center gap-1 ml-1">
