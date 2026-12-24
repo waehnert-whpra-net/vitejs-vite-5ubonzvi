@@ -153,6 +153,14 @@ export default function UsageList() {
     return true
   }) ?? []
 
+  // Raumeinheiten (z. B. Sauna: keine Betten, nur Nutzerplätze): deren „Nutzer“ werden nicht als Personen angezeigt oder addiert
+  const roomUnitIds = new Set(
+    (allUnits ?? []).filter(u => (u.max_persons ?? 0) <= 0 && (u.max_users ?? 0) > 0).map(u => u.id)
+  )
+  const isRoomUsage = (u: any) => !!u?.unit_id && roomUnitIds.has(u.unit_id)
+  const adultsOf = (u: any) => (isRoomUsage(u) ? 0 : (u?.adults_count ?? 0))
+  const childrenOf = (u: any) => (isRoomUsage(u) ? 0 : (u?.children_count ?? 0))
+
   const handleDelete = async (id: string) => {
     if (confirm('Nutzung wirklich deaktivieren?')) {
       await deleteUsage.mutateAsync(id)
@@ -230,8 +238,8 @@ export default function UsageList() {
       const allUsages = (group as any).usages ?? []
       const totals = allUsages.reduce(
         (acc: any, u: any) => ({
-          adults: acc.adults + (u.adults_count ?? 0),
-          children: acc.children + (u.children_count ?? 0),
+          adults: acc.adults + adultsOf(u),
+          children: acc.children + childrenOf(u),
           extraBeds: acc.extraBeds + (u.extra_beds_count ?? 0),
         }),
         { adults: 0, children: 0, extraBeds: 0 }
@@ -568,12 +576,12 @@ export default function UsageList() {
                           <CalendarDays className="h-3 w-3" />
                           {formatDate(usage.date_from)} – {usage.is_unlimited ? '∞' : formatDate(usage.date_to)}
                         </span>
-                        {(usage.adults_count > 0 || usage.children_count > 0 || usage.extra_beds_count > 0) && (
+                        {(adultsOf(usage) > 0 || childrenOf(usage) > 0 || (!isRoomUsage(usage) && usage.extra_beds_count > 0)) && (
                           <span className="flex items-center gap-1 shrink-0">
                             <Users className="h-3 w-3" />
-                            {usage.adults_count > 0 && `${usage.adults_count} Erw.`}
-                            {usage.children_count > 0 && ` ${usage.children_count} Kinder`}
-                            {usage.extra_beds_count > 0 && (
+                            {adultsOf(usage) > 0 && `${adultsOf(usage)} Erw.`}
+                            {childrenOf(usage) > 0 && ` ${childrenOf(usage)} Kinder`}
+                            {!isRoomUsage(usage) && usage.extra_beds_count > 0 && (
                               <span className="flex items-center gap-0.5">
                                 <Bed className="h-3 w-3" />{usage.extra_beds_count}
                               </span>
