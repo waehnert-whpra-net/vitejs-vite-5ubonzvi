@@ -15,21 +15,21 @@ import {
  * nach Erstellungsdatum (neueste zuerst) – mit demselben Aussehen und denselben Funktionen
  * (Stift → bearbeiten, Zeiten, Erfassen, Löschen) wie in der ToDo-Liste.
  */
-export default function LinkedTodos({ usageId, groupId }: { usageId?: string; groupId?: string }) {
+export default function LinkedTodos({ usageId, groupId, unitId }: { usageId?: string; groupId?: string; unitId?: string }) {
   const access = useTodoAccess()
   const navigate = useNavigate()
   const del = useDeleteTodoTask()
   const [open, setOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-  const hasTarget = !!(usageId || groupId)
+  const hasTarget = !!(usageId || groupId || unitId)
 
   const { data: allTasks = [], isLoading, error } = useTodoTasks()
   const { data: entries = [] } = useTodoTimeEntries()
 
   const tasks = useMemo(
-    () => allTasks.filter(t => (usageId ? t.usage_id === usageId : groupId ? t.group_usage_id === groupId : false)),
-    [allTasks, usageId, groupId],
+    () => allTasks.filter(t => (usageId ? t.usage_id === usageId : groupId ? t.group_usage_id === groupId : unitId ? t.unit_id === unitId : false)),
+    [allTasks, usageId, groupId, unitId],
   )
   const entriesByTask = useMemo(() => {
     const m = new Map<string, TodoTimeEntry[]>()
@@ -41,7 +41,7 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
     return m
   }, [entries])
 
-  const presetLink: TodoLink | null = usageId ? { kind: 'usage', id: usageId } : groupId ? { kind: 'group', id: groupId } : null
+  const presetLink: TodoLink | null = usageId ? { kind: 'usage', id: usageId } : groupId ? { kind: 'group', id: groupId } : unitId ? { kind: 'unit', id: unitId } : null
 
   // Rollen ohne ToDo-Zugriff (z. B. Saunameister) sehen den Kasten nicht
   if (!access.canRead) return null

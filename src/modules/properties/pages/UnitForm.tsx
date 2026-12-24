@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ArrowLeft, Save, Upload, X, Trash2, ExternalLink, Users, User } from 'lucide-react'
 import FolderPicker from '@/components/FolderPicker'
 import UnitEquipmentCard from '../components/UnitEquipmentCard'
+import LinkedTodos from '@/modules/todo/components/LinkedTodos'
 
 const RENTAL_PERIODS = ['pro Woche', 'pro Monat', 'einmalig', 'pro Tag', 'pro Nacht']
 const CLEANING_STATUSES = ['gereinigt', 'zu reinigen', 'in Reinigung']
@@ -294,6 +295,9 @@ export default function UnitForm() {
       )}
 
       <div className="grid gap-6">
+
+        {/* ToDo – ganz oben */}
+        <LinkedTodos unitId={isEdit ? id : undefined} />
 
         {/* Basisdaten */}
         <Card>
