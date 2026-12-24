@@ -29,6 +29,7 @@ export type TodoTask = {
   created_by_user_id: string | null
   created_by_name: string | null
   created_at: string
+  follow_up_date: string | null   // Wiedervorlage (yyyy-mm-dd)
   unit_id: string | null
   usage_id: string | null
   group_usage_id: string | null
@@ -299,6 +300,7 @@ export function useSaveTodoTask() {
       description: string
       hours_budget: number | null
       is_done: boolean
+      follow_up_date: string | null
       assigneeIds: string[]
       link: TodoLink | null
       files?: File[]
@@ -314,6 +316,7 @@ export function useSaveTodoTask() {
           description: p.description,
           hours_budget: p.hours_budget,
           is_done: p.is_done,
+          follow_up_date: p.follow_up_date,
           ...linkCols,
           updated_at: new Date().toISOString(),
         }).eq('id', taskId)
@@ -325,6 +328,7 @@ export function useSaveTodoTask() {
           description: p.description,
           hours_budget: p.hours_budget,
           is_done: p.is_done,
+          follow_up_date: p.follow_up_date,
           ...linkCols,
           created_by_user_id: user?.id ?? null,
           created_by_name: name,

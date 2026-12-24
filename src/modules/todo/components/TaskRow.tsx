@@ -98,6 +98,7 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
                 </button>
               ))}
               <span>erstellt am {fmtDateTimeDE(task.created_at)}</span>
+              {task.follow_up_date && <span>Wiedervorlage: <span className="text-gray-700">{fmtDateDE(task.follow_up_date)}</span></span>}
               <span className={over ? 'font-semibold text-red-600' : ''}>
                 Gebucht: {fmtHours(total)}{budget != null ? ` von ${fmtHours(budget)}` : ' (ohne Budget)'}
               </span>

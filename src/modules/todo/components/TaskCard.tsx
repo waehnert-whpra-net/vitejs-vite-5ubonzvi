@@ -8,7 +8,7 @@ import LinkPicker from './LinkPicker'
 import { useMyContact } from '@/hooks/usePermissions'
 import {
   useSaveTodoTask, useDeleteTodoTask, useAddTodoAttachments, useDeleteTodoAttachment,
-  entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
+  entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName, todayIso,
   type TodoLink, type TodoTask, type TodoTimeEntry,
 } from '../hooks'
 
@@ -51,6 +51,7 @@ export default function TaskCard({
   const [description, setDescription] = useState(task?.description ?? '')
   const [budget, setBudget] = useState(toBudgetString(task?.hours_budget))
   const [isDone, setIsDone] = useState(task?.is_done ?? false)
+  const [followUp, setFollowUp] = useState(task ? (task.follow_up_date ?? '') : todayIso())
   const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assignees.map(a => a.contact_id) ?? [])
   const [link, setLink] = useState<TodoLink | null>(taskLinkValue(task) ?? presetLink ?? null)
   const [pending, setPending] = useState<File[]>([])
@@ -60,13 +61,14 @@ export default function TaskCard({
 
   // Serverstand übernehmen, solange nichts lokal geändert wurde
   const serverSig = task
-    ? JSON.stringify([task.description, task.hours_budget, task.is_done, task.assignees.map(a => a.contact_id).sort(), linkSig(taskLinkValue(task))])
+    ? JSON.stringify([task.description, task.hours_budget, task.is_done, task.follow_up_date, task.assignees.map(a => a.contact_id).sort(), linkSig(taskLinkValue(task))])
     : ''
   const dirty = isNew
     ? true
     : description !== task.description
       || budget !== toBudgetString(task.hours_budget)
       || isDone !== task.is_done
+      || followUp !== (task.follow_up_date ?? '')
       || JSON.stringify([...assigneeIds].sort()) !== JSON.stringify(task.assignees.map(a => a.contact_id).sort())
       || linkSig(link) !== linkSig(taskLinkValue(task))
 
@@ -77,6 +79,7 @@ export default function TaskCard({
     setDescription(task.description)
     setBudget(toBudgetString(task.hours_budget))
     setIsDone(task.is_done)
+    setFollowUp(task.follow_up_date ?? '')
     setAssigneeIds(task.assignees.map(a => a.contact_id))
     setLink(taskLinkValue(task))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,6 +116,7 @@ export default function TaskCard({
         description: description.trim(),
         hours_budget: b,
         is_done: isDone,
+        follow_up_date: followUp || null,
         assigneeIds,
         link,
         files: isNew ? pending : undefined,
@@ -149,6 +153,16 @@ export default function TaskCard({
             <span>erstellt am <span className="text-gray-800">{fmtDateTimeDE(task!.created_at)}</span></span>
           </>
         )}
+        <label className="inline-flex items-center gap-1.5">
+          Wiedervorlage
+          <input
+            type="date"
+            value={followUp}
+            disabled={!canEdit}
+            onChange={e => setFollowUp(e.target.value)}
+            className="rounded-md border border-input bg-background px-1.5 py-0.5 text-xs text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+          />
+        </label>
         <label className={`ml-auto inline-flex items-center gap-1.5 text-sm ${canEdit ? 'cursor-pointer' : ''}`}>
           <input
             type="checkbox"
