@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import AttachmentsField from './AttachmentsField'
 import EmployeePicker from './EmployeePicker'
 import LinkPicker from './LinkPicker'
+import { useMyContact } from '@/hooks/usePermissions'
 import {
   useSaveTodoTask, useDeleteTodoTask, useAddTodoAttachments, useDeleteTodoAttachment,
   entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
@@ -44,6 +45,8 @@ export default function TaskCard({
   const addAtt = useAddTodoAttachments()
   const delAtt = useDeleteTodoAttachment()
   const rootRef = useRef<HTMLDivElement>(null)
+  const { data: myContact } = useMyContact()
+  const assigneeTouched = useRef(false)
 
   const [description, setDescription] = useState(task?.description ?? '')
   const [budget, setBudget] = useState(toBudgetString(task?.hours_budget))
@@ -79,6 +82,11 @@ export default function TaskCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverSig])
 
+  // Neue Aufgabe: Standard-Bearbeiter ist der Ersteller (solange die Auswahl nicht angefasst wurde)
+  useEffect(() => {
+    if (isNew && myContact?.id && !assigneeTouched.current) setAssigneeIds([myContact.id])
+  }, [isNew, myContact?.id])
+
   useEffect(() => { if (openTimesInitially) setShowTimes(true) }, [openTimesInitially])
   useEffect(() => {
     if (highlight) rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -92,6 +100,7 @@ export default function TaskCard({
 
   const knownNames: Record<string, string> = {}
   task?.assignees.forEach(a => { if (a.contact) knownNames[a.contact_id] = personName(a.contact) })
+  if (myContact?.id) knownNames[myContact.id] = personName(myContact)
 
   const handleSave = async () => {
     setError(null)
@@ -169,7 +178,7 @@ export default function TaskCard({
         <div>
           <Label className="text-xs text-gray-500">Für wen</Label>
           <div className="mt-1">
-            <EmployeePicker value={assigneeIds} onChange={setAssigneeIds} disabled={!canEdit} knownNames={knownNames} />
+            <EmployeePicker value={assigneeIds} onChange={ids => { assigneeTouched.current = true; setAssigneeIds(ids) }} disabled={!canEdit} knownNames={knownNames} />
           </div>
         </div>
 

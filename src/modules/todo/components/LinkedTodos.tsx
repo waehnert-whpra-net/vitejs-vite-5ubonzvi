@@ -61,11 +61,9 @@ export default function LinkedTodos({ usageId, groupId }: { usageId?: string; gr
             {open ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
             <ListChecks className="h-4 w-4 text-indigo-500" />
             <CardTitle className="text-lg">ToDo</CardTitle>
-            {hasTarget && tasks.length > 0 && (
-              <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700" title="davon offen">
-                {tasks.length}{openCount !== tasks.length ? ` (${openCount} offen)` : ''}
-              </span>
-            )}
+            <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700" title="Anzahl verknüpfter ToDo">
+              {tasks.length}{tasks.length > 0 && openCount !== tasks.length ? ` (${openCount} offen)` : ''}
+            </span>
           </button>
           {hasTarget && access.canWrite && !creating && (
             <Button
