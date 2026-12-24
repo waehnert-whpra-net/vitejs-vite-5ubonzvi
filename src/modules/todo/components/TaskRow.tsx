@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { LinkBadge } from './LinkPicker'
 import {
-  openTodoAttachment, shortText, entryHours, fmtDateDE, fmtDateTimeDE, fmtHour, fmtHours, personName,
+  openTodoAttachment, shortText, entryHours, fmtDateDE, fmtDateTimeDE, isPastDate, fmtHour, fmtHours, personName,
   type TodoTask, type TodoTimeEntry,
 } from '../hooks'
 
@@ -98,7 +98,9 @@ export default function TaskRow({ task, entries, canEdit, highlight, onEdit, onD
                 </button>
               ))}
               <span>erstellt am {fmtDateTimeDE(task.created_at)}</span>
-              {task.follow_up_date && <span>Wiedervorlage: <span className="text-gray-700">{fmtDateDE(task.follow_up_date)}</span></span>}
+              {task.follow_up_date && (
+                <span>Wiedervorlage: <span className={isPastDate(task.follow_up_date) ? 'font-semibold text-red-600' : 'text-gray-700'}>{fmtDateDE(task.follow_up_date)}</span></span>
+              )}
               <span className={over ? 'font-semibold text-red-600' : ''}>
                 Gebucht: {fmtHours(total)}{budget != null ? ` von ${fmtHours(budget)}` : ' (ohne Budget)'}
               </span>

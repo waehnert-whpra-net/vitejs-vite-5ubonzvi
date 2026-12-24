@@ -125,6 +125,9 @@ export function taskLink(t: Pick<TodoTask, 'unit' | 'usage' | 'group_usage' | 'u
 export const isImageAttachment = (a: { file_name: string; mime_type?: string | null }) =>
   (a.mime_type ?? '').startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i.test(a.file_name)
 
+/** Wiedervorlage liegt in der Vergangenheit (heute zählt noch nicht als überfällig) */
+export const isPastDate = (iso: string | null | undefined) => !!iso && iso < todayIso()
+
 /** Erste Zeile, höchstens n Zeichen; bei Kürzung mit „…“ */
 export const shortText = (s: string, n = 20) => {
   const line = (s ?? '').split('\n')[0].trim()
@@ -183,7 +186,14 @@ export function useTodoTasks() {
         .eq('is_active', true)
         .order('created_at', { ascending: false })
       if (error) throw error
-      return (data ?? []) as unknown as TodoTask[]
+      // Nach Wiedervorlage: frühestes Datum (überfällig/naheliegend) oben, spätestes unten, ohne Datum ganz unten;
+      // bei gleichem Datum die neueste Aufgabe zuerst (Reihenfolge der Abfrage bleibt dank stabiler Sortierung erhalten)
+      return ((data ?? []) as unknown as TodoTask[]).sort((a, b) => {
+        if (a.follow_up_date === b.follow_up_date) return 0
+        if (!a.follow_up_date) return 1
+        if (!b.follow_up_date) return -1
+        return a.follow_up_date.localeCompare(b.follow_up_date)
+      })
     },
   })
 }
